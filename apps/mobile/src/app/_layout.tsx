@@ -1,0 +1,61 @@
+import '../lib/polyfills';
+import { useEffect } from 'react';
+import { Stack, router, useSegments } from 'expo-router';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { StyleSheet, View } from 'react-native';
+import { useAuth } from '../lib/auth';
+import { queryClient } from '../lib/queries';
+import { setOnApplied, startSyncLoop } from '../lib/outbox';
+import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans';
+import { C, F, Loading } from '../components/ui';
+
+export default function RootLayout() {
+  const { ready, session, load } = useAuth();
+  const segments = useSegments();
+  const [fontsLoaded] = useFonts({ PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold });
+
+  useEffect(() => {
+    void load();
+    setOnApplied(() => void queryClient.invalidateQueries());
+    return startSyncLoop();
+  }, [load]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const inLogin = segments[0] === 'login';
+    if (!session && !inLogin) router.replace('/login');
+    if (session && inLogin) router.replace('/');
+  }, [ready, session, segments]);
+
+  // fonts are bundled and load in milliseconds; rendering before they load would lay text out with the fallback font
+  if (!fontsLoaded) return null;
+  return (
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <StatusBar style="dark" />
+        <Stack
+          screenOptions={{
+            headerBackTitle: 'Back',
+            headerTransparent: false,
+            headerStyle: { backgroundColor: C.bg },
+            headerShadowVisible: false,
+            headerTintColor: C.text,
+            headerTitleStyle: { fontFamily: F.bold, fontSize: 17 },
+            contentStyle: { backgroundColor: C.bg },
+          }}
+        >
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="login" options={{ headerShown: false }} />
+        </Stack>
+        {/* keep the navigator mounted so the initial deep link is not lost; cover it until ready */}
+        {!ready ? (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, justifyContent: 'center' }]}>
+            <Loading />
+          </View>
+        ) : null}
+      </QueryClientProvider>
+    </SafeAreaProvider>
+  );
+}

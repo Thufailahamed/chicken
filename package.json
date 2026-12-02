@@ -1,0 +1,11 @@
+{
+  "name": "poultry-farm-manager",
+  "private": true,
+  "scripts": {
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "api:dev": "pnpm --filter @farm/api dev",
+    "mobile": "pnpm --filter @farm/mobile start"
+  },
+  "packageManager": "pnpm@10.0.0"
+}

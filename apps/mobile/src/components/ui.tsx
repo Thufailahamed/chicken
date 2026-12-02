@@ -1,0 +1,436 @@
+import { createContext, useContext, useState, type ComponentProps, type ReactNode } from 'react';
+import {
+  ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { useSync } from '../lib/outbox';
+import { C, F, R, shadow } from './theme';
+
+export { C, F, R } from './theme';
+export type IconName = ComponentProps<typeof Feather>['name'];
+
+// ============================================================================ typography
+type Variant = 'display' | 'title' | 'h1' | 'h2' | 'body' | 'bodyStrong' | 'label' | 'caption' | 'money';
+const VARIANTS: Record<Variant, TextStyle> = {
+  display: { fontFamily: F.heavy, fontSize: 38, letterSpacing: -0.6, lineHeight: 46 },
+  title: { fontFamily: F.heavy, fontSize: 30, letterSpacing: -0.8, lineHeight: 36 },
+  h1: { fontFamily: F.bold, fontSize: 20, letterSpacing: -0.4 },
+  h2: { fontFamily: F.bold, fontSize: 16, letterSpacing: -0.2 },
+  body: { fontFamily: F.medium, fontSize: 15 },
+  bodyStrong: { fontFamily: F.semibold, fontSize: 15 },
+  label: { fontFamily: F.semibold, fontSize: 13, color: C.muted },
+  caption: { fontFamily: F.medium, fontSize: 12, color: C.muted },
+  money: { fontFamily: F.bold, fontSize: 15, fontVariant: ['tabular-nums'] },
+};
+
+export function T({ v = 'body', color, style, ...p }: TextProps & { v?: Variant; color?: string }) {
+  return <Text {...p} style={[{ color: C.text }, VARIANTS[v], color ? { color } : null, style]} />;
+}
+
+export const Icon = ({ name, size = 20, color = C.text }: { name: IconName; size?: number; color?: string }) => (
+  <Feather name={name} size={size} color={color} />
+);
+
+// ============================================================================ layout
+/**
+ * Page container. Pass `title` on tab screens (no native header) to get the large left-aligned title
+ * with optional icon buttons on the right; stack screens use the native header and omit it.
+ */
+export function Screen({ children, scroll = true, title, subtitle, right }: { children: ReactNode; scroll?: boolean; title?: string; subtitle?: string; right?: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const header = title ? (
+    <View style={[s.pageHeader, { paddingTop: insets.top + 10 }]}>
+      <View style={{ flex: 1 }}>
+        {subtitle ? <T v="caption">{subtitle}</T> : null}
+        <T v="title">{title}</T>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>{right}</View>
+    </View>
+  ) : null;
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['left', 'right']}>
+      {header}
+      <SyncBanner />
+      {scroll ? (
+        <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {children}
+        </ScrollView>
+      ) : (
+        children
+      )}
+    </SafeAreaView>
+  );
+}
+
+function SyncBanner() {
+  const { online, pending, failed, syncing } = useSync();
+  if (online && !pending && !failed) return null;
+  const tone = failed ? C.danger : online ? C.primary : C.warn;
+  const text = !online ? `Offline · ${pending} saved on this phone` : failed ? `${failed} entries need attention` : `${syncing ? 'Syncing' : 'Waiting to sync'} · ${pending}`;
+  return (
+    <Pressable onPress={() => router.push('/sync')} style={[s.banner, { backgroundColor: tone }]}>
+      <Icon name={!online ? 'wifi-off' : failed ? 'alert-circle' : 'refresh-cw'} size={14} color="#fff" />
+      <T v="caption" color="#fff" style={{ fontFamily: F.semibold }}>{text}</T>
+    </Pressable>
+  );
+}
+
+const InCard = createContext(false);
+
+export function Card({ children, title, action, onAction, style, padded = true }: { children?: ReactNode; title?: string; action?: string; onAction?: () => void; style?: StyleProp<ViewStyle>; padded?: boolean }) {
+  return (
+    <View style={[s.card, !padded && { paddingHorizontal: 0, paddingVertical: 6 }, style]}>
+      {title ? <SectionHeader title={title} action={action} onAction={onAction} inset={!padded} /> : null}
+      <InCard.Provider value={padded}>{children}</InCard.Provider>
+    </View>
+  );
+}
+
+export const SectionHeader = ({ title, action, onAction, inset }: { title: string; action?: string; onAction?: () => void; inset?: boolean }) => (
+  <View style={[s.sectionHeader, inset && { paddingHorizontal: 16, paddingTop: 10 }]}>
+    <T v="h1" style={{ fontSize: 18 }}>{title}</T>
+    {action ? (
+      <Pressable hitSlop={8} onPress={onAction}>
+        <T v="bodyStrong" color={C.primary} style={{ fontSize: 14 }}>{action}</T>
+      </Pressable>
+    ) : null}
+  </View>
+);
+
+/** Dark hero panel (the "Today's sales" card). */
+export const HeroCard = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.hero, style]}>{children}</View>;
+
+export const Stat = ({ label, value, tone, sub }: { label: string; value: string; tone?: 'danger' | 'good'; sub?: string }) => (
+  <View style={s.stat}>
+    <T v="caption">{label}</T>
+    <T v="h1" style={{ fontVariant: ['tabular-nums'], marginTop: 4 }} color={tone === 'danger' ? C.danger : tone === 'good' ? C.primary : C.text}>
+      {value}
+    </T>
+    {sub ? <T v="caption" style={{ marginTop: 2 }}>{sub}</T> : null}
+  </View>
+);
+
+export const StatGrid = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{children}</View>;
+
+export function Row({
+  left, right, sub, onPress, onLongPress, icon, iconTone = 'neutral', trailing, dot,
+}: {
+  left: string; right?: string; sub?: string; onPress?: () => void; onLongPress?: () => void;
+  icon?: IconName; iconTone?: 'neutral' | 'green' | 'warn' | 'danger'; trailing?: ReactNode; dot?: 'warn' | 'danger' | 'good';
+}) {
+  const tones = { neutral: [C.sunken, C.text], green: [C.primarySoft, C.primary], warn: [C.warnSoft, C.warn], danger: [C.dangerSoft, C.danger] } as const;
+  const inCard = useContext(InCard);
+  return (
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      disabled={!onPress && !onLongPress}
+      style={({ pressed }) => [s.row, inCard && s.rowInCard, pressed && { backgroundColor: C.sunken }]}
+    >
+      {icon ? (
+        <View style={[s.rowIcon, { backgroundColor: tones[iconTone][0] }]}>
+          <Icon name={icon} size={18} color={tones[iconTone][1]} />
+        </View>
+      ) : null}
+      <View style={{ flex: 1, gap: 2 }}>
+        <T v="bodyStrong" numberOfLines={2}>{left}</T>
+        {sub ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {dot ? <View style={[s.dot, { backgroundColor: dot === 'warn' ? C.warn : dot === 'danger' ? C.danger : C.mint }]} /> : null}
+            <T v="caption" style={{ flexShrink: 1 }}>{sub}</T>
+          </View>
+        ) : null}
+      </View>
+      {right ? <T v="money" style={{ marginLeft: 8 }}>{right}</T> : null}
+      {trailing}
+      {onPress && !right && !trailing ? <Icon name="chevron-right" size={18} color={C.faint} /> : null}
+    </Pressable>
+  );
+}
+
+type BtnKind = 'primary' | 'secondary' | 'danger' | 'mint' | 'dark' | 'ghost';
+export function Button({ title, onPress, kind = 'primary', busy, disabled, icon, small }: { title: string; onPress: () => void; kind?: BtnKind; busy?: boolean; disabled?: boolean; icon?: IconName; small?: boolean }) {
+  const look: Record<BtnKind, [string, string, string?]> = {
+    primary: [C.primary, C.white],
+    mint: [C.mint, C.hero],
+    dark: [C.heroLine, C.white],
+    danger: [C.danger, C.white],
+    secondary: [C.card, C.text, C.line],
+    ghost: ['transparent', C.primary],
+  };
+  const [bg, fg, border] = look[kind];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={busy || disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.btn,
+        small && { paddingVertical: 10, paddingHorizontal: 14 },
+        { backgroundColor: bg, opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
+        border ? { borderWidth: 1, borderColor: border } : null,
+      ]}
+    >
+      {busy ? (
+        <ActivityIndicator color={fg} />
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {icon ? <Icon name={icon} size={small ? 16 : 18} color={fg} /> : null}
+          <T v="bodyStrong" color={fg} style={{ fontFamily: F.bold, fontSize: small ? 14 : 16 }}>{title}</T>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/** Square white icon button used in page headers. */
+export const IconButton = ({ name, onPress, badge }: { name: IconName; onPress: () => void; badge?: boolean }) => (
+  <Pressable onPress={onPress} hitSlop={6} style={({ pressed }) => [s.iconBtn, pressed && { backgroundColor: C.sunken }]}>
+    <Icon name={name} size={19} />
+    {badge ? <View style={s.iconBadge} /> : null}
+  </Pressable>
+);
+
+/** Rounded icon tile with caption (Scan / Receive / Count style quick actions). */
+export const ActionTile = ({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) => (
+  <Pressable onPress={onPress} style={({ pressed }) => [s.tile, pressed && { transform: [{ scale: 0.96 }] }]}>
+    <View style={s.tileIcon}>
+      <Icon name={icon} size={22} />
+    </View>
+    <T v="caption" color={C.text} style={{ fontFamily: F.semibold, textAlign: 'center' }} numberOfLines={2}>{label}</T>
+  </Pressable>
+);
+
+export const Pill = ({ label, onPress, tone = 'neutral' }: { label: string; onPress?: () => void; tone?: 'neutral' | 'green' | 'warn' | 'danger' | 'mint' }) => {
+  const tones = { neutral: [C.sunken, C.text], green: [C.primarySoft, C.primary], warn: [C.warnSoft, '#9A6A06'], danger: [C.dangerSoft, C.danger], mint: [C.mintSoft, C.mint] } as const;
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={[s.pill, { backgroundColor: tones[tone][0] }]}>
+      <T v="caption" color={tones[tone][1]} style={{ fontFamily: F.bold }}>{label}</T>
+    </Pressable>
+  );
+};
+
+export function Field({ label, error, ...p }: TextInputProps & { label: string; error?: string }) {
+  const [focus, setFocus] = useState(false);
+  return (
+    <View style={{ gap: 6 }}>
+      <T v="label">{label}</T>
+      <TextInput
+        placeholderTextColor={C.faint}
+        {...p}
+        onFocus={(e) => (setFocus(true), p.onFocus?.(e))}
+        onBlur={(e) => (setFocus(false), p.onBlur?.(e))}
+        style={[s.input, focus && { borderColor: C.primary, backgroundColor: C.card }, error && { borderColor: C.danger }, p.style]}
+      />
+      {error ? <ErrorText>{error}</ErrorText> : null}
+    </View>
+  );
+}
+
+export interface Option {
+  value: string;
+  label: string;
+  sub?: string;
+}
+
+/** Searchable bottom-sheet picker — fewer keystrokes than typing names. */
+export function Select({ label, value, options, onChange, placeholder = 'Select…', error }: { label: string; value?: string | null; options: Option[]; onChange: (v: string) => void; placeholder?: string; error?: string }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const cur = options.find((o) => o.value === value);
+  const filtered = options.filter((o) => o.label.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <View style={{ gap: 6 }}>
+      <T v="label">{label}</T>
+      <Pressable onPress={() => setOpen(true)} style={[s.input, s.selectBox, error && { borderColor: C.danger }]}>
+        <View style={{ flex: 1 }}>
+          <T v="body" color={cur ? C.text : C.faint}>{cur ? cur.label : placeholder}</T>
+          {cur?.sub ? <T v="caption">{cur.sub}</T> : null}
+        </View>
+        <Icon name="chevron-down" size={18} color={C.muted} />
+      </Pressable>
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
+        <InCard.Provider value={false}>
+        <View style={{ flex: 1, backgroundColor: C.bg }}>
+          <View style={{ padding: 20, gap: 12 }}>
+            <View style={s.grabber} />
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <T v="h1" style={{ flex: 1 }}>{label}</T>
+              <IconButton name="x" onPress={() => setOpen(false)} />
+            </View>
+            {options.length > 6 ? (
+              <View style={[s.input, s.selectBox]}>
+                <Icon name="search" size={18} color={C.muted} />
+                <TextInput placeholder="Search" placeholderTextColor={C.faint} value={q} onChangeText={setQ} style={{ flex: 1, fontFamily: F.medium, fontSize: 16, color: C.text }} />
+              </View>
+            ) : null}
+          </View>
+          <FlatList
+            data={filtered}
+            keyExtractor={(o) => o.value}
+            contentContainerStyle={{ marginHorizontal: 16, backgroundColor: C.card, borderRadius: R.card, overflow: 'hidden' }}
+            renderItem={({ item }) => (
+              <Row
+                left={item.label}
+                sub={item.sub}
+                trailing={item.value === value ? <Icon name="check-circle" size={20} color={C.primary} /> : <View />}
+                onPress={() => (onChange(item.value), setOpen(false), setQ(''))}
+              />
+            )}
+            ListEmptyComponent={<T v="caption" style={{ padding: 20 }}>Nothing to choose from yet.</T>}
+          />
+        </View>
+        </InCard.Provider>
+      </Modal>
+    </View>
+  );
+}
+
+/** Pill filter chips (All 5 · Bakery 2 style). `count` adds a small badge. */
+export function Segmented<V extends string>({ value, options, onChange, scroll }: { value: V; options: { value: V; label: string; count?: number }[]; onChange: (v: V) => void; scroll?: boolean }) {
+  const chips = options.map((o) => {
+    const on = value === o.value;
+    return (
+      <Pressable key={o.value} onPress={() => onChange(o.value)} style={[s.chip, on ? s.chipOn : null, !scroll && { flexGrow: 1 }]}>
+        <T v="bodyStrong" color={on ? C.white : C.text} style={{ fontSize: 14, textAlign: 'center' }}>{o.label}</T>
+        {o.count !== undefined ? (
+          <View style={[s.chipCount, on && { backgroundColor: C.mint }]}>
+            <T v="caption" color={on ? C.hero : C.primary} style={{ fontFamily: F.bold, fontSize: 11 }}>{o.count}</T>
+          </View>
+        ) : null}
+      </Pressable>
+    );
+  });
+  return scroll ? (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 16 }}>
+      {chips}
+    </ScrollView>
+  ) : (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{chips}</View>
+  );
+}
+
+/** On/off row used for permission lists and flags. */
+export function Toggle({ label, value, onChange, sub }: { label: string; value: boolean; onChange: (v: boolean) => void; sub?: string }) {
+  return (
+    <Pressable onPress={() => onChange(!value)} style={s.row} accessibilityRole="switch" accessibilityState={{ checked: value }}>
+      <View style={{ flex: 1 }}>
+        <T v="bodyStrong">{label}</T>
+        {sub ? <T v="caption">{sub}</T> : null}
+      </View>
+      <View style={[s.switch, value && { backgroundColor: C.primary, alignItems: 'flex-end' }]}>
+        <View style={s.knob} />
+      </View>
+    </Pressable>
+  );
+}
+
+/** Tiny bar chart for the hero card. Last bar is "today" (mint dot). */
+export function BarChart({ values, height = 92 }: { values: number[]; height?: number }) {
+  const max = Math.max(1, ...values);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 7, height }}>
+      {values.map((v, i) => {
+        const isToday = i === values.length - 1;
+        const h = Math.max(8, Math.round((v / max) * height));
+        return (
+          <View key={i} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height }}>
+            {isToday ? <View style={[s.dot, { backgroundColor: C.mint, marginBottom: 4, width: 7, height: 7 }]} /> : null}
+            <View style={{ width: '100%', height: h, borderRadius: 6, backgroundColor: v > 0 ? C.mint : C.heroLine, opacity: isToday ? 1 : 0.85 }} />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+export const Avatar = ({ name, size = 44 }: { name: string; size?: number }) => (
+  <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' }}>
+    <T v="h2" color={C.white}>{name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</T>
+  </View>
+);
+
+/** Sticky dark summary bar at the bottom of entry screens (the "Ticket · Charge" bar). */
+export const TicketBar = ({ title, sub, amount, action, onAction, busy }: { title: string; sub?: string; amount: string; action: string; onAction: () => void; busy?: boolean }) => (
+  <View style={s.ticket}>
+    <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
+      <T v="bodyStrong" color={C.white}>{title}</T>
+      {sub ? <T v="caption" color={C.heroMuted} numberOfLines={1}>{sub}</T> : null}
+    </View>
+    <T v="h1" color={C.white} numberOfLines={1} style={{ fontVariant: ['tabular-nums'], marginRight: 12, fontSize: 18, flexShrink: 0 }}>{amount}</T>
+    <Pressable onPress={onAction} disabled={busy} style={({ pressed }) => [s.ticketBtn, pressed && { opacity: 0.8 }]}>
+      {busy ? <ActivityIndicator color={C.hero} /> : <T v="bodyStrong" color={C.hero} style={{ fontFamily: F.bold }}>{action}</T>}
+    </Pressable>
+  </View>
+);
+
+/** − n + quantity control. */
+export function Stepper({ value, onChange, min = 0, max }: { value: number; onChange: (n: number) => void; min?: number; max?: number }) {
+  const btn = (icon: IconName, next: number, disabled: boolean) => (
+    <Pressable disabled={disabled} onPress={() => onChange(next)} hitSlop={6} style={[s.stepBtn, disabled && { opacity: 0.35 }]}>
+      <Icon name={icon} size={16} />
+    </Pressable>
+  );
+  return (
+    <View style={s.stepper}>
+      {btn('minus', value - 1, value <= min)}
+      <TextInput
+        keyboardType="number-pad"
+        value={String(value)}
+        onChangeText={(t) => {
+          const n = Number(t.replace(/\D/g, '') || 0);
+          onChange(max !== undefined ? Math.min(n, max) : n);
+        }}
+        style={{ minWidth: 34, textAlign: 'center', fontFamily: F.bold, fontSize: 16, color: C.text }}
+      />
+      {btn('plus', value + 1, max !== undefined && value >= max)}
+    </View>
+  );
+}
+
+export const Muted = ({ children }: { children: ReactNode }) => <T v="caption" style={{ fontSize: 13, lineHeight: 18 }}>{children}</T>;
+export const H = ({ children }: { children: ReactNode }) => <T v="h1">{children}</T>;
+export const ErrorText = ({ children }: { children: ReactNode }) => (
+  <View style={s.error}>
+    <Icon name="alert-circle" size={16} color={C.danger} />
+    <T v="caption" color={C.danger} style={{ flex: 1, fontSize: 13 }}>{children}</T>
+  </View>
+);
+export const Loading = () => <ActivityIndicator style={{ margin: 32 }} color={C.primary} />;
+
+const s = StyleSheet.create({
+  scroll: { padding: 16, gap: 14, paddingBottom: 120 },
+  pageHeader: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 20, paddingBottom: 8, backgroundColor: C.bg },
+  banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 7, marginHorizontal: 16, borderRadius: R.pill, marginBottom: 4 },
+  card: { backgroundColor: C.card, borderRadius: R.card, padding: 16, gap: 10, ...shadow },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 },
+  hero: { backgroundColor: C.hero, borderRadius: 26, padding: 18, gap: 14 },
+  stat: { backgroundColor: C.sunken, borderRadius: R.tile, padding: 12, minWidth: '46%', flexGrow: 1, flexBasis: '46%' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: C.card },
+  rowInCard: { paddingHorizontal: 0, borderRadius: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
+  rowIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  btn: { borderRadius: R.control, paddingVertical: 15, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', ...shadow },
+  iconBadge: { position: 'absolute', top: 10, right: 11, width: 8, height: 8, borderRadius: 4, backgroundColor: C.mint, borderWidth: 1.5, borderColor: C.card },
+  tile: { width: '23%', alignItems: 'center', gap: 8 },
+  tileIcon: { width: 60, height: 60, borderRadius: 20, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', ...shadow },
+  pill: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: R.pill },
+  input: { backgroundColor: C.sunken, borderWidth: 1.5, borderColor: 'transparent', borderRadius: R.control, paddingHorizontal: 14, paddingVertical: 14, fontSize: 16, fontFamily: F.medium, color: C.text },
+  selectBox: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.line },
+  chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 10, borderRadius: R.pill, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  chipOn: { backgroundColor: C.hero, borderColor: C.hero },
+  chipCount: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primarySoft },
+  switch: { width: 48, height: 28, borderRadius: 14, backgroundColor: C.line, padding: 3, justifyContent: 'center' },
+  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff' },
+  ticket: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.hero, borderRadius: 22, padding: 10, paddingLeft: 18, ...shadow },
+  ticketBtn: { backgroundColor: C.mint, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 20, minWidth: 96, alignItems: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.sunken, borderRadius: R.pill, padding: 4 },
+  stepBtn: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
+  error: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.dangerSoft, borderRadius: 12, padding: 10 },
+});
