@@ -1,4 +1,5 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Attachments } from '../../components/Attachments';
 import { Button, Card, Loading, Muted, Row, Screen } from '../../components/ui';
 import { useApi } from '../../lib/queries';
 import { lkr } from '../../lib/format';
@@ -21,6 +22,21 @@ export default function PartyScreen() {
       {isBuyer ? <Button kind="secondary" title="Record collection" onPress={() => router.push(`/forms/settlement?direction=in&partyId=${id}`)} /> : null}
       {isVendor ? <Button kind="secondary" title="Record payment" onPress={() => router.push(`/forms/settlement?direction=out&partyId=${id}`)} /> : null}
       <Button kind="secondary" title="Share statement (PDF)" onPress={() => sharePdfFromApi(`/v1/parties/${id}/statement.html`)} />
+      <Button
+        kind="secondary"
+        title="Send balance SMS"
+        onPress={() =>
+          router.push({
+            pathname: '/forms/sms',
+            params: {
+              partyId: id,
+              name: p.data?.name ?? '',
+              phone: p.data?.phone ?? '',
+              balanceCents: String(led.data?.closingCents ?? 0),
+            },
+          })
+        }
+      />
       <Card title="Ledger (tap invoice to share · long-press to reverse)">
         {led.isLoading ? <Loading /> : (led.data?.rows ?? []).map((r: any, i: number) => (
           <Row
@@ -33,6 +49,7 @@ export default function PartyScreen() {
           />
         ))}
       </Card>
+      {id ? <Attachments entityType="party" entityId={id} /> : null}
     </Screen>
   );
 }
