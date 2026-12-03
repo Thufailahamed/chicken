@@ -5,11 +5,13 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
-import { useAuth } from '../lib/auth';
-import { queryClient } from '../lib/queries';
+import { useAuth, setOnSignOut } from '../lib/auth';
+import { clearQueryCache, queryClient } from '../lib/queries';
 import { setOnApplied, startSyncLoop } from '../lib/outbox';
+import { syncExpoPushToken, unregisterStoredPushToken } from '../lib/push';
 import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans';
-import { C, F, Loading } from '../components/ui';
+import { FlockoraMark } from '../components/FlockoraLogo';
+import { C, F, Loading, T } from '../components/ui';
 
 export default function RootLayout() {
   const { ready, session, load } = useAuth();
@@ -19,14 +21,19 @@ export default function RootLayout() {
   useEffect(() => {
     void load();
     setOnApplied(() => void queryClient.invalidateQueries());
+    setOnSignOut(() => {
+      clearQueryCache();
+      void unregisterStoredPushToken();
+    });
     return startSyncLoop();
   }, [load]);
 
   useEffect(() => {
     if (!ready) return;
-    const inLogin = segments[0] === 'login';
-    if (!session && !inLogin) router.replace('/login');
-    if (session && inLogin) router.replace('/');
+    const inAuth = segments[0] === 'login' || segments[0] === 'forgot-password';
+    if (!session && !inAuth) router.replace('/login');
+    if (session && inAuth) router.replace('/');
+    if (session) void syncExpoPushToken();
   }, [ready, session, segments]);
 
   // fonts are bundled and load in milliseconds; rendering before they load would lay text out with the fallback font
@@ -51,7 +58,10 @@ export default function RootLayout() {
         </Stack>
         {/* keep the navigator mounted so the initial deep link is not lost; cover it until ready */}
         {!ready ? (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, justifyContent: 'center' }]}>
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, justifyContent: 'center', alignItems: 'center', gap: 12 }]}>
+            <FlockoraMark size={80} />
+            <T v="h1" color={C.primary}>Flockora</T>
+            <T v="caption" color={C.muted}>Your poultry farm. Under control.</T>
             <Loading />
           </View>
         ) : null}
