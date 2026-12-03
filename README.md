@@ -1,4 +1,5 @@
-# Poultry Farm Manager
+# Flockora
+**Your poultry farm. Under control.**
 
 Mobile app (Expo / React Native) + Cloudflare backend (Workers, D1, Durable Objects, R2, Cron)
 for running a Sri Lankan poultry farm: batches, cages, mortality, feed, processing, sales,
