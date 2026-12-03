@@ -66,8 +66,8 @@ export const SETTINGS = {
   'inventory.costing_method': {
     default: 'weighted_average',
     needsConfirmation: false,
-    question: 'Inventory valuation method (weighted_average)',
-    options: ['weighted_average'],
+    question: 'Inventory valuation method (weighted_average | fifo)',
+    options: ['weighted_average', 'fifo'],
   },
   'batch.default_growth_days': {
     default: 45,
@@ -79,6 +79,11 @@ export const SETTINGS = {
     needsConfirmation: true,
     question:
       'Feed is expensed when consumed (false) and allocated to batches for batch profitability reports. Capitalising feed into bird cost is not enabled.',
+  },
+  'recurring.auto_post': {
+    default: false,
+    needsConfirmation: false,
+    question: 'Automatically post due recurring expenses during the daily 06:00 job using the default cash account.',
   },
 } as const satisfies Record<string, SettingDef<unknown>>;
 
