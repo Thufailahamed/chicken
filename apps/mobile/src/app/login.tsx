@@ -1,11 +1,15 @@
 import { useState } from 'react';
+import { router } from 'expo-router';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, C, ErrorText, Field, Icon, T } from '../components/ui';
+import { FlockoraMark } from '../components/FlockoraLogo';
+import { Button, C, ErrorText, Field, T } from '../components/ui';
 import { useAuth } from '../lib/auth';
+import { useT } from '../lib/i18n';
 
 export default function Login() {
   const signIn = useAuth((s) => s.signIn);
+  const t = useT();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -14,15 +18,15 @@ export default function Login() {
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, padding: 24, justifyContent: 'center', gap: 14 }}>
         <View style={s.logo}>
-          <Icon name="feather" size={34} color={C.white} />
+          <FlockoraMark size={72} />
         </View>
-        <T v="title" style={{ fontSize: 36, lineHeight: 42 }}>Farm Manager</T>
-        <T v="body" color={C.muted} style={{ marginBottom: 18 }}>Farm, flock and money — in one place.</T>
-        <Field label="Email" autoCapitalize="none" keyboardType="email-address" autoComplete="email" value={email} onChangeText={setEmail} placeholder="you@farm.lk" />
-        <Field label="Password" secureTextEntry autoComplete="password" value={password} onChangeText={setPassword} placeholder="••••••••" />
+        <T v="title" style={{ fontSize: 36, lineHeight: 42 }}>{t('login.title')}</T>
+        <T v="body" color={C.muted} style={{ marginBottom: 18 }}>{t('login.subtitle')}</T>
+        <Field label={t('login.email')} autoCapitalize="none" keyboardType="email-address" autoComplete="email" value={email} onChangeText={setEmail} placeholder="you@farm.lk" />
+        <Field label={t('login.password')} secureTextEntry autoComplete="password" value={password} onChangeText={setPassword} placeholder="••••••••" />
         {error ? <ErrorText>{error}</ErrorText> : null}
         <Button
-          title="Sign in"
+          title={t('login.signIn')}
           busy={busy}
           onPress={async () => {
             setBusy(true);
@@ -36,11 +40,12 @@ export default function Login() {
             }
           }}
         />
+        <Button kind="secondary" title="Forgot password?" onPress={() => router.push('/forgot-password')} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
-  logo: { width: 72, height: 72, borderRadius: 22, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  logo: { marginBottom: 6 },
 });
