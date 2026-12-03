@@ -12,6 +12,7 @@ export default function Manage() {
     ['Cash & bank accounts', 'Add accounts, reconcile with bank statements', '/money-accounts', 'money.manage', 'credit-card'],
     ['Recurring expenses', 'Rent, school fees, utilities…', '/recurring', 'expenses.household', 'repeat'],
     ['Business rules', 'Confirm pricing, costing and other assumptions', '/settings', 'settings.manage', 'check-square'],
+    ['Shop integrations', 'API keys and external shop sync', '/integrations', 'settings.manage', 'link'],
     ['Sync status', 'Entries waiting to upload', '/sync', '', 'refresh-cw'],
   ];
   return (
