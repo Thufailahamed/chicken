@@ -1,4 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { Attachments } from '../../components/Attachments';
 import { Card, Loading, Row, Screen, Stat, StatGrid } from '../../components/ui';
 import { useApi } from '../../lib/queries';
 import { lkr } from '../../lib/format';
@@ -25,6 +26,7 @@ export default function BatchScreen() {
           <Row key={i} left={`${h.movement_type}${h.cage_name ? ' · ' + h.cage_name : ''}`} sub={`${h.movement_date}${h.reason ? ' · ' + h.reason : ''}`} right={h.quantity > 0 ? `+${h.quantity}` : String(h.quantity)} />
         ))}
       </Card>
+      {id ? <Attachments entityType="chicken_batch" entityId={id} /> : null}
     </Screen>
   );
 }
