@@ -20,6 +20,10 @@ interface AuthState {
 }
 
 const KEY = 'farm.session';
+let onSignOut: (() => void) | null = null;
+export const setOnSignOut = (fn: () => void) => {
+  onSignOut = fn;
+};
 
 async function persist(s: Session | null) {
   if (s) await SecureStore.setItemAsync(KEY, JSON.stringify({ refreshToken: s.refreshToken, user: s.user, orgName: s.orgName }));
@@ -73,6 +77,7 @@ export const useAuth = create<AuthState>((set, get) => ({
   },
   async signOut() {
     const s = get().session;
+    onSignOut?.();
     if (s) post('/v1/auth/logout', { refreshToken: s.refreshToken }).catch(() => undefined);
     await persist(null);
     set({ session: null });
