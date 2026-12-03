@@ -5,7 +5,7 @@ import { Button, ErrorText, Field, Loading, Screen } from '../../components/ui';
 import { DataView } from '../../components/DataView';
 import { useApi } from '../../lib/queries';
 import { today } from '../../lib/config';
-import { shareCsv } from '../../lib/share';
+import { shareCsv, sharePdfFromApi } from '../../lib/share';
 
 export default function Report() {
   const { name, title } = useLocalSearchParams<{ name: string; title?: string }>();
@@ -20,7 +20,10 @@ export default function Report() {
         <View style={{ flex: 1 }}><Field label="From" value={from} onChangeText={setFrom} /></View>
         <View style={{ flex: 1 }}><Field label="To" value={to} onChangeText={setTo} /></View>
       </View>
-      <Button kind="secondary" title="Export CSV" onPress={() => shareCsv(`${path}&format=csv`, title ?? name)} />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}><Button kind="secondary" title="Export CSV" onPress={() => shareCsv(`${path}&format=csv`, title ?? name)} /></View>
+        <View style={{ flex: 1 }}><Button kind="secondary" title="Share PDF" onPress={() => sharePdfFromApi(`${path}&format=html`)} /></View>
+      </View>
       {q.isLoading ? <Loading /> : q.error ? <ErrorText>{(q.error as Error).message}</ErrorText> : <DataView data={q.data} />}
     </Screen>
   );
