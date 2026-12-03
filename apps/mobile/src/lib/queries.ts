@@ -1,10 +1,58 @@
-import { QueryClient, useQuery } from '@tanstack/react-query';
+import { QueryClient, dehydrate, hydrate, useQuery } from '@tanstack/react-query';
+import * as SQLite from 'expo-sqlite';
 import { apiGet } from './api';
 import { useAuth } from './auth';
 
+const cacheDb = SQLite.openDatabaseSync('farm-cache.db');
+cacheDb.execSync(`CREATE TABLE IF NOT EXISTS query_cache (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 5_000, retry: 1, networkMode: 'offlineFirst', refetchOnMount: 'always' } },
+  defaultOptions: {
+    queries: {
+      staleTime: 5_000,
+      gcTime: 7 * 24 * 60 * 60 * 1000,
+      retry: 1,
+      networkMode: 'offlineFirst',
+      refetchOnMount: 'always',
+    },
+  },
 });
+
+// Hydrate cached reads immediately on startup so lists & balances work offline across restarts.
+try {
+  const row = cacheDb.getFirstSync<{ payload: string }>('SELECT payload FROM query_cache WHERE id = ?', 'default');
+  if (row?.payload) hydrate(queryClient, JSON.parse(row.payload));
+} catch {
+  // ignore corrupt cache
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+queryClient.getQueryCache().subscribe(() => {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      const data = dehydrate(queryClient, { shouldDehydrateQuery: (q) => q.state.status === 'success' });
+      cacheDb.runSync(
+        `INSERT INTO query_cache (id, payload, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`,
+        'default',
+        JSON.stringify(data),
+        new Date().toISOString(),
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, 1000);
+});
+
+export function clearQueryCache() {
+  queryClient.clear();
+  try {
+    cacheDb.runSync('DELETE FROM query_cache');
+  } catch {
+    // ignore
+  }
+}
 
 /** Reads are disabled until a session exists, so nothing is requested before sign-in. */
 export const useApi = <T,>(path: string | null, key?: unknown[]) => {
