@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FlockoraMark } from '../../components/FlockoraLogo';
 import {
   ActionTile, Avatar, BarChart, Button, C, Card, ErrorText, F, HeroCard, IconButton, Loading, Muted, Pill, Row,
   Segmented, Stat, StatGrid, T,
@@ -80,10 +81,10 @@ export default function Today() {
       refreshControl={<RefreshControl refreshing={q.isFetching} onRefresh={() => void q.refetch()} tintColor={C.primary} />}
     >
       <View style={s.header}>
-        <Avatar name={session?.user.fullName ?? 'F'} />
+        <FlockoraMark size={40} />
         <View style={{ flex: 1 }}>
-          <T v="caption">{greeting()}</T>
-          <T v="h1" style={{ fontSize: 22 }}>{firstName}</T>
+          <T v="caption" color={C.muted}>Flockora · {greeting()}</T>
+          <T v="h1" style={{ fontSize: 22 }}>{firstName || session?.orgName}</T>
         </View>
         <IconButton name="refresh-cw" badge={sync.pending + sync.failed > 0} onPress={() => router.push('/sync')} />
         <IconButton name="bell" badge={(notes.data ?? []).some((n) => !n.read_at)} onPress={() => router.push('/notifications')} />

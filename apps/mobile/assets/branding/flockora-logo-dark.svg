@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160" fill="none">
+  <rect width="640" height="160" rx="24" fill="#183C32"/>
+  <!-- Symbol -->
+  <rect x="16" y="16" width="128" height="128" rx="28" fill="#F7F6F0"/>
+  <path d="M50 104V68C50 49 65 35 84 35H99C101.5 35 103.5 37 103.5 39.5C103.5 47 98 53 90 54.5L108 62.5C110.5 63.8 111 67 109 69.2L100.5 78.8C94.2 85.8 85.5 89.5 76 89.5H67.5V104H50Z" fill="#183C32"/>
+  <circle cx="87.5" cy="46.5" r="4.5" fill="#C78B52"/>
+  <rect x="50" y="112" width="60" height="5.5" rx="2.75" fill="#78917D"/>
+  <rect x="75" y="97" width="35" height="5.5" rx="2.75" fill="#C78B52"/>
+  <!-- Wordmark + Tagline -->
+  <text x="168" y="88" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="60" font-weight="800" letter-spacing="-1.5" fill="#FFFFFF">Flockora</text>
+  <text x="170" y="124" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="20" font-weight="500" letter-spacing="0.2" fill="#78917D">Your poultry farm. Under control.</text>
+</svg>

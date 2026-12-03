@@ -241,7 +241,7 @@ export class CommandContext {
     return { qty: (row?.qty ?? 0) + p.qty, cost: (row?.cost ?? 0) + p.cost };
   }
 
-  /** Weighted-average cost of issuing `qty` milli-units; validates availability. */
+  /** Cost of issuing `qty` milli-units using org's configured costing method (weighted_average | fifo). */
   async issueCost(itemId: string, buId: string, qty: number, itemName = 'item'): Promise<number> {
     const bal = await this.inventoryBalance(itemId, buId);
     if (qty > bal.qty)
@@ -251,6 +251,40 @@ export class CommandContext {
         requested: qty,
       });
     if (qty === bal.qty) return bal.cost;
+    const method = await this.setting<string>('inventory.costing_method', 'weighted_average');
+    if (method === 'fifo') {
+      const outRow = await this.first<{ out_qty: number | null }>(
+        'SELECT SUM(-quantity_milli) AS out_qty FROM inventory_movements WHERE item_id = ? AND business_unit_id = ? AND quantity_milli < 0',
+        itemId,
+        buId,
+      );
+      const pending = this.pendingInv.get(`${itemId}|${buId}`);
+      let skip = (outRow?.out_qty ?? 0) + (pending && pending.qty < 0 ? -pending.qty : 0);
+      const ins = await this.all<{ quantity_milli: number; total_cost_cents: number }>(
+        `SELECT quantity_milli, total_cost_cents FROM inventory_movements
+          WHERE item_id = ? AND business_unit_id = ? AND quantity_milli > 0
+          ORDER BY movement_date ASC, created_at ASC, id ASC`,
+        itemId,
+        buId,
+      );
+      if (pending && pending.qty > 0) ins.push({ quantity_milli: pending.qty, total_cost_cents: pending.cost });
+      let rem = qty;
+      let cost = 0;
+      for (const layer of ins) {
+        if (skip >= layer.quantity_milli) {
+          skip -= layer.quantity_milli;
+          continue;
+        }
+        const avail = layer.quantity_milli - skip;
+        const availCost = skip > 0 ? layer.total_cost_cents - mulDivRound(layer.total_cost_cents, skip, layer.quantity_milli) : layer.total_cost_cents;
+        skip = 0;
+        const take = Math.min(rem, avail);
+        cost += take === avail ? availCost : mulDivRound(availCost, take, avail);
+        rem -= take;
+        if (rem === 0) break;
+      }
+      return cost;
+    }
     return mulDivRound(bal.cost, qty, bal.qty);
   }
 

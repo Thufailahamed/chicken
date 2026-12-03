@@ -3,7 +3,7 @@ import { uuidv7 } from '@farm/shared';
 import type { Db } from '../db';
 import { all, first } from '../db';
 import type { Actor } from '../engine/context';
-import { randomToken, sha256Hex, signJwt, verifyJwt, verifyPassword } from '../lib/crypto';
+import { hashPassword, randomToken, sha256Hex, signJwt, verifyJwt, verifyPassword } from '../lib/crypto';
 import { AppError } from '../lib/errors';
 
 export const loginSchema = z.object({
@@ -100,6 +100,69 @@ export async function authenticate(db: Db, secret: string, authorization: string
 }
 
 export async function me(db: Db, actor: Actor) {
-  const u = await first<{ id: string; email: string; full_name: string }>(db, 'SELECT id, email, full_name FROM users WHERE id = ?', actor.userId);
+  const u = await first<{ id: string; email: string; full_name: string; phone: string | null }>(db, 'SELECT id, email, full_name, phone FROM users WHERE id = ?', actor.userId);
   return { user: u, orgId: actor.orgId, permissions: [...actor.permissions].sort(), organizations: await memberships(db, actor.userId!) };
+}
+
+export async function updateProfile(db: Db, actor: Actor, body: unknown) {
+  const p = z.object({ fullName: z.string().min(1).max(120).optional(), phone: z.string().max(30).nullable().optional() }).parse(body);
+  const sets: string[] = [];
+  const vals: unknown[] = [];
+  if (p.fullName !== undefined) {
+    sets.push('full_name = ?');
+    vals.push(p.fullName);
+  }
+  if (p.phone !== undefined) {
+    sets.push('phone = ?');
+    vals.push(p.phone);
+  }
+  if (sets.length) {
+    await db.prepare(`UPDATE users SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`).bind(...vals, new Date().toISOString(), actor.userId).run();
+  }
+  return me(db, actor);
+}
+
+export async function changePassword(db: Db, actor: Actor, body: unknown) {
+  const p = z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(10).max(200) }).parse(body);
+  const u = await first<{ password_hash: string; password_salt: string; password_iterations: number }>(db, 'SELECT password_hash, password_salt, password_iterations FROM users WHERE id = ?', actor.userId);
+  if (!u || !(await verifyPassword(p.currentPassword, u.password_hash, u.password_salt, u.password_iterations))) {
+    throw new AppError('INVALID_CREDENTIALS', 'Current password is incorrect', 401);
+  }
+  const pw = await hashPassword(p.newPassword);
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare('UPDATE users SET password_hash = ?, password_salt = ?, password_iterations = ?, updated_at = ? WHERE id = ?').bind(pw.hash, pw.salt, pw.iterations, now, actor.userId),
+    db.prepare('UPDATE refresh_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').bind(now, actor.userId),
+  ]);
+  return { changed: true };
+}
+
+export async function requestPasswordReset(db: Db, email: string) {
+  const user = await first<{ id: string; phone: string | null; status: string }>(db, 'SELECT id, phone, status FROM users WHERE email = ?', email.toLowerCase());
+  if (!user || user.status !== 'active') return { sent: true, phone: null as string | null, token: null as string | null };
+  const token = randomToken(16);
+  const expires = new Date(Date.now() + 15 * 60_000).toISOString();
+  await db
+    .prepare('INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)')
+    .bind(uuidv7(), user.id, await sha256Hex(token), expires)
+    .run();
+  return { sent: true, phone: user.phone, token };
+}
+
+export async function resetPassword(db: Db, body: unknown) {
+  const p = z.object({ token: z.string().min(8), newPassword: z.string().min(10).max(200) }).parse(body);
+  const row = await first<{ id: string; user_id: string; expires_at: string; used_at: string | null }>(
+    db,
+    'SELECT id, user_id, expires_at, used_at FROM password_reset_tokens WHERE token_hash = ?',
+    await sha256Hex(p.token),
+  );
+  const now = new Date().toISOString();
+  if (!row || row.used_at || row.expires_at < now) throw new AppError('INVALID_TOKEN', 'Reset token is invalid or expired', 400);
+  const pw = await hashPassword(p.newPassword);
+  await db.batch([
+    db.prepare('UPDATE password_reset_tokens SET used_at = ? WHERE id = ?').bind(now, row.id),
+    db.prepare('UPDATE users SET password_hash = ?, password_salt = ?, password_iterations = ?, updated_at = ? WHERE id = ?').bind(pw.hash, pw.salt, pw.iterations, now, row.user_id),
+    db.prepare('UPDATE refresh_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').bind(now, row.user_id),
+  ]);
+  return { reset: true };
 }

@@ -304,3 +304,33 @@ export const reversibleTransactions = (db: Db, org: string, from: string, to: st
      ORDER BY t.date DESC, t.created_at DESC LIMIT 200`,
     org, from, to, q ?? null,
   );
+
+export const integrations = (db: Db, org: string) =>
+  all(
+    db,
+    `SELECT e.id, e.kind, e.name, e.business_unit_id, b.name AS business_unit_name, e.status, e.created_at,
+            (SELECT COUNT(*) FROM external_transaction_references r WHERE r.integration_id = e.id) AS synced_count,
+            (SELECT MAX(l.created_at) FROM integration_sync_logs l WHERE l.integration_id = e.id) AS last_sync_at
+       FROM external_integrations e LEFT JOIN business_units b ON b.id = e.business_unit_id
+      WHERE e.org_id = ? ORDER BY e.created_at DESC`,
+    org,
+  );
+
+export const integrationLogs = (db: Db, org: string, integrationId: string) =>
+  all(
+    db,
+    `SELECT l.* FROM integration_sync_logs l JOIN external_integrations e ON e.id = l.integration_id
+      WHERE e.org_id = ? AND l.integration_id = ? ORDER BY l.created_at DESC LIMIT 50`,
+    org,
+    integrationId,
+  );
+
+export const smsLogs = (db: Db, org: string, partyId?: string) =>
+  all(
+    db,
+    `SELECT s.*, p.name AS party_name FROM sms_logs s LEFT JOIN parties p ON p.id = s.party_id
+      WHERE s.org_id = ? AND (? IS NULL OR s.party_id = ?) ORDER BY s.created_at DESC LIMIT 100`,
+    org,
+    partyId ?? null,
+    partyId ?? null,
+  );

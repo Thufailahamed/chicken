@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#183C32"/>
+  <rect x="44" y="44" width="424" height="424" rx="84" stroke="#78917D" stroke-opacity="0.35" stroke-width="6"/>
+  <!-- Abstract geometric poultry crest & wing -->
+  <path d="M160 332V216C160 154 210 108 272 108H318C326 108 332 114 332 122C332 146 314 166 290 170L346 196C354 200 356 210 350 217L322 248C302 270 274 282 244 282H216V332H160Z" fill="#F7F6F0"/>
+  <!-- Restrained copper comb accent -->
+  <circle cx="282" cy="144" r="14" fill="#C78B52"/>
+  <!-- Ledger record lines -->
+  <rect x="160" y="356" width="192" height="18" rx="9" fill="#78917D"/>
+  <rect x="240" y="308" width="112" height="18" rx="9" fill="#C78B52"/>
+</svg>

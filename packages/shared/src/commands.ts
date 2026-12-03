@@ -488,6 +488,17 @@ export const commandSchemas = {
     amountCents: posCents.optional(),
   }),
   'recurring.update': z.object({ recurringId: id, isActive: z.boolean() }),
+  'integration.create': z.object({
+    id,
+    kind: z.enum(['shop', 'other']).default('shop'),
+    name: text(80).min(1),
+    businessUnitId: id,
+  }),
+  'integration.update': z.object({
+    id,
+    status: z.enum(['active', 'disabled']).optional(),
+    rotateKey: z.boolean().optional(),
+  }),
 } as const;
 
 export type CommandName = keyof typeof commandSchemas;
@@ -537,4 +548,6 @@ export const commandPermissions: Record<CommandName, Permission | null> = {
   'user.update': 'users.manage',
   'recurring.post': null, // expense permissions checked per cost centre
   'recurring.update': 'expenses.household',
+  'integration.create': 'settings.manage',
+  'integration.update': 'settings.manage',
 };

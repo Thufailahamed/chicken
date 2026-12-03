@@ -1,20 +1,24 @@
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
-import { uuidv7, type Permission } from '@farm/shared';
+import { commandSchemas, uuidv7, type Permission } from '@farm/shared';
 import { asDb, type Env } from '../env';
 import type { Actor } from '../engine/context';
 import { bootstrapOrganization } from '../engine/bootstrap';
+import { sha256Hex } from '../lib/crypto';
 import { AppError } from '../lib/errors';
+import { enforceRateLimit } from '../lib/rateLimit';
 import { colomboToday } from '../lib/time';
 import * as L from '../queries/lists';
 import * as R from '../queries/reports';
+import { predictiveAnalytics } from '../queries/predictions';
 import { cageBatches, suggestMortalityAllocation } from '../modules/poultry';
 import { activeRuleVersion, computeRate } from '../modules/pricing';
+import { WebhookSmsSender } from '../scheduler';
 import type { SerializedActor } from '../do/OrgWriter';
 import type { CommandRequest, CommandResponse } from '../engine/runner';
-import { authenticate, login, logout, me, refresh } from './auth';
-import { invoiceHtml, statementHtml } from './documents';
+import { authenticate, changePassword, login, logout, me, refresh, requestPasswordReset, resetPassword, updateProfile } from './auth';
+import { invoiceHtml, reportHtml, statementHtml } from './documents';
 
 type Vars = { actor: Actor; requestId: string };
 type C = Context<{ Bindings: Env; Variables: Vars }>;
@@ -31,7 +35,7 @@ app.use('*', async (c, next) => {
   c.set('requestId', c.req.header('cf-ray') ?? uuidv7());
   await next();
 });
-app.use('/v1/*', cors({ origin: '*', allowHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key', 'X-Device-Id'] }));
+app.use('/v1/*', cors({ origin: '*', allowHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key', 'X-Device-Id', 'X-API-Key'] }));
 
 app.onError((e, c) => {
   if (e instanceof AppError) return c.json({ ok: false, error: { code: e.code, message: e.message, details: e.details } }, e.status as 400);
@@ -43,6 +47,8 @@ app.get('/health', (c) => c.json({ ok: true, time: new Date().toISOString() }));
 
 // ------------------------------------------------------------------ public auth
 app.post('/v1/bootstrap', async (c) => {
+  const ip = c.req.header('cf-connecting-ip') ?? 'local';
+  await enforceRateLimit(asDb(c.env.DB), `bootstrap:${ip}`, 10, 600);
   const token = c.req.header('X-Bootstrap-Token');
   if (!c.env.BOOTSTRAP_TOKEN || token !== c.env.BOOTSTRAP_TOKEN) throw new AppError('FORBIDDEN', 'Bootstrap disabled', 403);
   const body = z
@@ -54,7 +60,102 @@ app.post('/v1/bootstrap', async (c) => {
     .parse(await c.req.json());
   return c.json({ ok: true, result: await bootstrapOrganization(asDb(c.env.DB), body) }, 201);
 });
-app.post('/v1/auth/login', async (c) => c.json({ ok: true, result: await login(asDb(c.env.DB), cfg(c.env), await c.req.json()) }));
+app.post('/v1/auth/login', async (c) => {
+  const ip = c.req.header('cf-connecting-ip') ?? 'local';
+  const raw = await c.req.json();
+  const email = typeof (raw as { email?: unknown })?.email === 'string' ? (raw as { email: string }).email.toLowerCase() : '';
+  await enforceRateLimit(asDb(c.env.DB), `login:ip:${ip}`, 20, 300);
+  if (email) await enforceRateLimit(asDb(c.env.DB), `login:email:${email}`, 10, 300);
+  return c.json({ ok: true, result: await login(asDb(c.env.DB), cfg(c.env), raw) });
+});
+
+// ------------------------------------------------------------------ external shop integration (API key auth)
+app.post('/v1/auth/forgot-password', async (c) => {
+  const ip = c.req.header('cf-connecting-ip') ?? 'local';
+  const { email } = z.object({ email: z.email() }).parse(await c.req.json());
+  await enforceRateLimit(asDb(c.env.DB), `forgot:ip:${ip}`, 10, 600);
+  await enforceRateLimit(asDb(c.env.DB), `forgot:email:${email.toLowerCase()}`, 5, 600);
+  const res = await requestPasswordReset(asDb(c.env.DB), email);
+  let delivery: 'sms' | 'manual' = 'manual';
+  if (res.token && res.phone && c.env.SMS_WEBHOOK_URL) {
+    await new WebhookSmsSender(c.env.SMS_WEBHOOK_URL, c.env.SMS_API_KEY).send(res.phone, `Flockora password reset code: ${res.token} (valid 15 min)`);
+    delivery = 'sms';
+  }
+  return c.json({ ok: true, result: { sent: true, delivery, providerConfigured: !!c.env.SMS_WEBHOOK_URL } });
+});
+app.post('/v1/auth/reset-password', async (c) => {
+  const ip = c.req.header('cf-connecting-ip') ?? 'local';
+  await enforceRateLimit(asDb(c.env.DB), `reset:ip:${ip}`, 10, 600);
+  return c.json({ ok: true, result: await resetPassword(asDb(c.env.DB), await c.req.json()) });
+});
+app.get('/v1/integrations/shop/products', async (c) => {
+  const apiKey = c.req.header('X-API-Key');
+  if (!apiKey) throw new AppError('UNAUTHENTICATED', 'X-API-Key header required', 401);
+  const d = asDb(c.env.DB);
+  const integ = await d
+    .prepare(`SELECT id, org_id, business_unit_id, status FROM external_integrations WHERE api_key_hash = ?`)
+    .bind(await sha256Hex(apiKey))
+    .first<{ id: string; org_id: string; business_unit_id: string | null; status: string }>();
+  if (!integ || integ.status !== 'active') throw new AppError('FORBIDDEN', 'Invalid or disabled API key', 403);
+  const items = await d
+    .prepare(
+      `SELECT i.id, i.name, i.sku, i.item_class, i.unit, i.default_selling_price_cents,
+              COALESCE(SUM(CASE WHEN ? IS NULL OR m.business_unit_id = ? THEN m.quantity_milli ELSE 0 END), 0) AS stock_milli
+         FROM inventory_items i LEFT JOIN inventory_movements m ON m.item_id = i.id
+        WHERE i.org_id = ? AND i.status = 'active'
+        GROUP BY i.id ORDER BY i.name`,
+    )
+    .bind(integ.business_unit_id, integ.business_unit_id, integ.org_id)
+    .all();
+  return c.json({ ok: true, result: items.results });
+});
+app.post('/v1/integrations/shop/sales', async (c) => {
+  const apiKey = c.req.header('X-API-Key');
+  if (!apiKey) throw new AppError('UNAUTHENTICATED', 'X-API-Key header required', 401);
+  const d = asDb(c.env.DB);
+  const integ = await d
+    .prepare(`SELECT id, org_id, business_unit_id, status FROM external_integrations WHERE api_key_hash = ?`)
+    .bind(await sha256Hex(apiKey))
+    .first<{ id: string; org_id: string; business_unit_id: string | null; status: string }>();
+  if (!integ || integ.status !== 'active') throw new AppError('FORBIDDEN', 'Invalid or disabled API key', 403);
+
+  const raw = await c.req.json();
+  const body = z
+    .object({
+      externalId: z.string().min(1).max(120),
+      sale: commandSchemas['sale.create'].omit({ id: true }).extend({ id: z.uuid().optional() }),
+    })
+    .safeParse(raw);
+  if (!body.success) throw new AppError('VALIDATION_FAILED', 'Invalid shop sale payload', 422, body.error.issues);
+
+  const existing = await d
+    .prepare('SELECT entity_id FROM external_transaction_references WHERE integration_id = ? AND external_id = ?')
+    .bind(integ.id, body.data.externalId)
+    .first<{ entity_id: string }>();
+  if (existing) return c.json({ ok: true, replayed: true, result: { saleId: existing.entity_id } });
+
+  const saleId = body.data.sale.id ?? uuidv7();
+  const payload = { ...body.data.sale, id: saleId, businessUnitId: integ.business_unit_id ?? body.data.sale.businessUnitId };
+  const stub = c.env.ORG_WRITER.get(c.env.ORG_WRITER.idFromName(integ.org_id)) as unknown as WriterStub;
+  const r = await stub.execute(
+    { orgId: integ.org_id, userId: null, permissions: ['sales.create', 'settlements.create'] },
+    { name: 'sale.create', payload, idempotencyKey: `ext:${integ.id}:${body.data.externalId}`, requestId: c.get('requestId') },
+  );
+  if (r.body.ok) {
+    await d.batch([
+      d.prepare('INSERT OR IGNORE INTO external_transaction_references (id, integration_id, external_id, entity_type, entity_id) VALUES (?, ?, ?, ?, ?)')
+        .bind(uuidv7(), integ.id, body.data.externalId, 'sale', saleId),
+      d.prepare('INSERT INTO integration_sync_logs (id, integration_id, direction, status, attempts, payload_json) VALUES (?, ?, ?, ?, 1, ?)')
+        .bind(uuidv7(), integ.id, 'inbound', 'success', JSON.stringify({ externalId: body.data.externalId, saleId })),
+    ]);
+  } else {
+    await d
+      .prepare('INSERT INTO integration_sync_logs (id, integration_id, direction, status, attempts, payload_json, error) VALUES (?, ?, ?, ?, 1, ?, ?)')
+      .bind(uuidv7(), integ.id, 'inbound', 'failed', JSON.stringify({ externalId: body.data.externalId }), r.body.error.message)
+      .run();
+  }
+  return c.json(r.body, r.status as 200);
+});
 app.post('/v1/auth/refresh', async (c) => {
   const { refreshToken } = z.object({ refreshToken: z.string().min(10) }).parse(await c.req.json());
   return c.json({ ok: true, result: await refresh(asDb(c.env.DB), cfg(c.env), refreshToken) });
@@ -90,6 +191,8 @@ const writer = (c: C) => c.env.ORG_WRITER.get(c.env.ORG_WRITER.idFromName(c.get(
 const serial = (a: Actor) => ({ orgId: a.orgId, userId: a.userId, permissions: [...a.permissions] });
 
 app.get('/v1/me', async (c) => c.json({ ok: true, result: await me(db(c), c.get('actor')) }));
+app.patch('/v1/me', async (c) => ok(c, await updateProfile(db(c), c.get('actor'), await c.req.json())));
+app.post('/v1/auth/change-password', async (c) => ok(c, await changePassword(db(c), c.get('actor'), await c.req.json())));
 
 // ---- writes: every state change is a command executed in the org's Durable Object
 app.post('/v1/commands/:name', async (c) => {
@@ -184,7 +287,91 @@ app.get('/v1/transactions', async (c) => {
   return ok(c, await L.reversibleTransactions(db(c), need(c, 'transactions.reverse'), c.req.query('from') ?? '0000-01-01', to, c.req.query('q')));
 });
 app.get('/v1/settings', async (c) => ok(c, await L.settings(db(c), c.get('actor').orgId)));
+app.get('/v1/integrations', async (c) => ok(c, await L.integrations(db(c), need(c, 'settings.manage'))));
+app.get('/v1/integrations/:id/logs', async (c) => ok(c, await L.integrationLogs(db(c), need(c, 'settings.manage'), c.req.param('id'))));
+app.get('/v1/sms/logs', async (c) => ok(c, await L.smsLogs(db(c), need(c, 'parties.read'), c.req.query('partyId'))));
+app.post('/v1/sms/send', async (c) => {
+  const org = need(c, 'parties.read', 'sales.create');
+  const body = z
+    .object({
+      partyId: z.uuid().optional(),
+      recipient: z.string().min(5).max(30),
+      message: z.string().min(1).max(600),
+      channel: z.enum(['webhook', 'native_composer']).default('webhook'),
+      relatedType: z.string().max(40).optional(),
+      relatedId: z.uuid().optional(),
+    })
+    .parse(await c.req.json());
+  const id = uuidv7();
+  if (body.channel === 'native_composer') {
+    await db(c)
+      .prepare('INSERT INTO sms_logs (id, org_id, party_id, recipient, message, channel, status, related_type, related_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, org, body.partyId ?? null, body.recipient, body.message, 'native_composer', 'opened', body.relatedType ?? null, body.relatedId ?? null, c.get('actor').userId)
+      .run();
+    return c.json({ ok: true, result: { id, status: 'opened', providerConfigured: !!c.env.SMS_WEBHOOK_URL } }, 201);
+  }
+  if (!c.env.SMS_WEBHOOK_URL) {
+    return c.json({ ok: true, result: { id: null, status: 'not_configured', providerConfigured: false } });
+  }
+  let status: 'sent' | 'failed' = 'sent';
+  let error: string | null = null;
+  try {
+    const r = await fetch(c.env.SMS_WEBHOOK_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(c.env.SMS_API_KEY ? { Authorization: `Bearer ${c.env.SMS_API_KEY}` } : {}),
+      },
+      body: JSON.stringify({ to: body.recipient, text: body.message }),
+    });
+    if (!r.ok) {
+      status = 'failed';
+      error = `SMS gateway HTTP ${r.status}`;
+    }
+  } catch (e) {
+    status = 'failed';
+    error = e instanceof Error ? e.message : 'Network error';
+  }
+  await db(c)
+    .prepare('INSERT INTO sms_logs (id, org_id, party_id, recipient, message, channel, status, related_type, related_id, error, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, org, body.partyId ?? null, body.recipient, body.message, 'webhook', status, body.relatedType ?? null, body.relatedId ?? null, error, c.get('actor').userId)
+    .run();
+  return c.json({ ok: true, result: { id, status, error, providerConfigured: true } }, 201);
+});
+app.get('/v1/analytics/predictions', async (c) => ok(c, await predictiveAnalytics(db(c), need(c, 'poultry.read', 'reports.farm'), colomboToday())));
 app.get('/v1/notifications', async (c) => ok(c, await L.notifications(db(c), c.get('actor').orgId)));
+app.post('/v1/notifications/:id/read', async (c) => {
+  await db(c)
+    .prepare('UPDATE notifications SET read_at = COALESCE(read_at, ?) WHERE id = ? AND org_id = ?')
+    .bind(new Date().toISOString(), c.req.param('id'), c.get('actor').orgId)
+    .run();
+  return ok(c, { read: true });
+});
+app.post('/v1/notifications/read-all', async (c) => {
+  await db(c)
+    .prepare('UPDATE notifications SET read_at = ? WHERE org_id = ? AND read_at IS NULL')
+    .bind(new Date().toISOString(), c.get('actor').orgId)
+    .run();
+  return ok(c, { readAll: true });
+});
+app.post('/v1/push-tokens', async (c) => {
+  const { token, platform } = z.object({ token: z.string().min(10).max(300), platform: z.enum(['ios', 'android', 'web']) }).parse(await c.req.json());
+  const userId = c.get('actor').userId;
+  if (!userId) throw new AppError('FORBIDDEN', 'User session required', 403);
+  await db(c)
+    .prepare(
+      `INSERT INTO push_tokens (id, user_id, token, platform) VALUES (?, ?, ?, ?)
+       ON CONFLICT (token) DO UPDATE SET user_id = excluded.user_id, platform = excluded.platform`,
+    )
+    .bind(uuidv7(), userId, token, platform)
+    .run();
+  return c.json({ ok: true, result: { registered: true } }, 201);
+});
+app.delete('/v1/push-tokens', async (c) => {
+  const { token } = z.object({ token: z.string().min(1) }).parse(await c.req.json());
+  await db(c).prepare('DELETE FROM push_tokens WHERE token = ? AND user_id = ?').bind(token, c.get('actor').userId).run();
+  return ok(c, { deleted: true });
+});
 app.get('/v1/audit', async (c) => ok(c, await L.auditLog(db(c), need(c, 'audit.read'), c.req.query('entityType'), c.req.query('entityId'))));
 app.get('/v1/dashboard', async (c) => {
   const { from, to } = range(c);
@@ -222,16 +409,33 @@ const REPORTS: Record<string, { perm: Permission[]; run: (c: C, org: string) => 
 app.get('/v1/reports/:name', async (c) => {
   const def = REPORTS[c.req.param('name')];
   if (!def) throw new AppError('NOT_FOUND', 'Unknown report', 404);
-  const data = await def.run(c, need(c, ...def.perm));
-  if (c.req.query('format') === 'csv') {
+  const org = need(c, ...def.perm);
+  const data = await def.run(c, org);
+  const fmt = c.req.query('format');
+  if (fmt === 'csv') {
     const rows = Array.isArray(data) ? data : (data.rows ?? data.parties ?? data.items ?? data.categories ?? []);
     c.header('Content-Disposition', `attachment; filename="${c.req.param('name')}.csv"`);
     return c.body(R.toCsv(rows), 200, { 'Content-Type': 'text/csv; charset=utf-8' });
+  }
+  if (fmt === 'html') {
+    const o = await db(c).prepare('SELECT name FROM organizations WHERE id = ?').bind(org).first<{ name: string }>();
+    const { from, to } = range(c);
+    return c.html(reportHtml(o?.name ?? 'Flockora', c.req.param('name'), from, to, data));
   }
   return ok(c, data);
 });
 
 // ---- attachments (R2)
+app.get('/v1/attachments', async (c) => {
+  const entityType = c.req.query('entityType');
+  const entityId = c.req.query('entityId');
+  if (!entityType || !entityId) throw new AppError('VALIDATION_FAILED', 'entityType and entityId are required', 422);
+  const rows = await db(c)
+    .prepare('SELECT id, content_type, size_bytes, created_at FROM attachments WHERE org_id = ? AND entity_type = ? AND entity_id = ? ORDER BY created_at DESC')
+    .bind(c.get('actor').orgId, entityType, entityId)
+    .all();
+  return ok(c, rows.results);
+});
 app.post('/v1/attachments', async (c) => {
   const a = c.get('actor');
   const form = await c.req.formData();
@@ -258,4 +462,13 @@ app.get('/v1/attachments/:id', async (c) => {
   const obj = row ? await c.env.ATTACHMENTS.get(row.r2_key) : null;
   if (!row || !obj) throw new AppError('NOT_FOUND', 'Attachment not found', 404);
   return new Response(obj.body, { headers: { 'Content-Type': row.content_type, 'Cache-Control': 'private, max-age=300' } });
+});
+app.delete('/v1/attachments/:id', async (c) => {
+  const row = await c.env.DB.prepare('SELECT r2_key FROM attachments WHERE id = ? AND org_id = ?')
+    .bind(c.req.param('id'), c.get('actor').orgId)
+    .first<{ r2_key: string }>();
+  if (!row) throw new AppError('NOT_FOUND', 'Attachment not found', 404);
+  await c.env.ATTACHMENTS.delete(row.r2_key);
+  await c.env.DB.prepare('DELETE FROM attachments WHERE id = ? AND org_id = ?').bind(c.req.param('id'), c.get('actor').orgId).run();
+  return ok(c, { deleted: true });
 });

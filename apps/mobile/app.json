@@ -1,17 +1,22 @@
 {
   "expo": {
-    "name": "Farm Manager",
-    "slug": "poultry-farm-manager",
+    "name": "Flockora",
+    "slug": "flockora",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F7F6F0"
+    },
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#183C32",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -28,7 +33,7 @@
       "expo-sharing",
       "expo-font"
     ],
-    "scheme": "farmmanager",
+    "scheme": "flockora",
     "extra": {
       "apiUrl": "http://localhost:8799"
     },

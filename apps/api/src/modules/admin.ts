@@ -1,6 +1,6 @@
 import { PERMISSIONS, SETTINGS, type CommandInput } from '@farm/shared';
 import type { CommandContext } from '../engine/context';
-import { hashPassword } from '../lib/crypto';
+import { hashPassword, randomToken, sha256Hex } from '../lib/crypto';
 import { invalid, rule } from '../lib/errors';
 
 // ============================================================================ parties
@@ -121,4 +121,42 @@ export async function userUpdate(ctx: CommandContext, u: CommandInput<'user.upda
   }
   ctx.audit('user.update', 'user', u.userId, { before: m, after: u });
   return { userId: u.userId };
+}
+
+// ============================================================================ external integrations
+export async function integrationCreate(ctx: CommandContext, i: CommandInput<'integration.create'>) {
+  await ctx.bu(i.businessUnitId);
+  const apiKey = `fmk_${randomToken(24)}`;
+  const hash = await sha256Hex(apiKey);
+  ctx.insert('external_integrations', {
+    id: i.id,
+    org_id: ctx.orgId,
+    kind: i.kind,
+    name: i.name,
+    business_unit_id: i.businessUnitId,
+    api_key_hash: hash,
+    status: 'active',
+    created_at: ctx.now,
+  });
+  ctx.audit('integration.create', 'external_integration', i.id, { kind: i.kind, name: i.name, businessUnitId: i.businessUnitId });
+  return { integrationId: i.id, apiKey };
+}
+
+export async function integrationUpdate(ctx: CommandContext, i: CommandInput<'integration.update'>) {
+  await ctx.mustGet('Integration', 'SELECT id FROM external_integrations WHERE id = ? AND org_id = ?', i.id, ctx.orgId);
+  const sets: string[] = [];
+  const vals: unknown[] = [];
+  let apiKey: string | undefined;
+  if (i.status !== undefined) {
+    sets.push('status = ?');
+    vals.push(i.status);
+  }
+  if (i.rotateKey) {
+    apiKey = `fmk_${randomToken(24)}`;
+    sets.push('api_key_hash = ?');
+    vals.push(await sha256Hex(apiKey));
+  }
+  if (sets.length) ctx.add(`UPDATE external_integrations SET ${sets.join(', ')} WHERE id = ?`, ...vals, i.id);
+  ctx.audit('integration.update', 'external_integration', i.id, { status: i.status, rotatedKey: !!i.rotateKey });
+  return { integrationId: i.id, ...(apiKey ? { apiKey } : {}) };
 }

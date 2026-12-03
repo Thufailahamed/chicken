@@ -1,6 +1,7 @@
-import { uuidv7, formatLkr } from '@farm/shared';
+import { uuidv7, formatLkr, PERMISSIONS } from '@farm/shared';
 import type { Db } from './db';
-import { all } from './db';
+import { all, first } from './db';
+import type { CommandRequest, CommandResponse } from './engine/runner';
 import { addDays, colomboToday } from './lib/time';
 
 /**
@@ -9,6 +10,20 @@ import { addDays, colomboToday } from './lib/time';
  */
 export interface SmsSender {
   send(to: string, text: string): Promise<void>;
+}
+
+export class WebhookSmsSender implements SmsSender {
+  constructor(private url: string, private apiKey?: string) {}
+  async send(to: string, text: string): Promise<void> {
+    await fetch(this.url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}),
+      },
+      body: JSON.stringify({ to, text }),
+    }).catch(() => undefined);
+  }
 }
 
 interface Note {
@@ -131,4 +146,73 @@ export async function pushToOrg(db: Db, notes: Note[]) {
         body: JSON.stringify(messages.slice(i, i + 100)),
       }).catch(() => undefined);
   }
+}
+
+export async function sendSmsForNotes(db: Db, notes: Note[], sms: SmsSender) {
+  if (!notes.length) return;
+  const rules = await all<{ org_id: string; kind: string; channels: string }>(
+    db,
+    `SELECT org_id, kind, channels FROM reminder_rules WHERE is_active = 1 AND channels LIKE '%sms%'`,
+  );
+  const enabled = new Set(rules.map((r) => `${r.org_id}:${r.kind}`));
+  const byOrg = new Map<string, Note[]>();
+  for (const n of notes) {
+    if (enabled.has(`${n.orgId}:${n.kind}`)) byOrg.set(n.orgId, [...(byOrg.get(n.orgId) ?? []), n]);
+  }
+  for (const [org, list] of byOrg) {
+    const phones = await all<{ phone: string }>(
+      db,
+      `SELECT DISTINCT u.phone FROM memberships m JOIN users u ON u.id = m.user_id JOIN roles r ON r.id = m.role_id
+        WHERE m.org_id = ? AND m.status = 'active' AND u.status = 'active' AND u.phone IS NOT NULL AND u.phone <> '' AND r.key IN ('owner','manager')`,
+      org,
+    );
+    for (const p of phones) {
+      for (const n of list.slice(0, 5)) await sms.send(p.phone, `${n.title}: ${n.body}`);
+    }
+  }
+}
+
+export async function autoPostRecurringExpenses(
+  db: Db,
+  today: string,
+  runCommand: (orgId: string, actor: { orgId: string; userId: string | null; permissions: string[] }, req: CommandRequest) => Promise<CommandResponse>,
+): Promise<number> {
+  const orgs = await all<{ org_id: string }>(
+    db,
+    `SELECT org_id FROM settings WHERE key = 'recurring.auto_post' AND value_json = 'true'`,
+  );
+  let posted = 0;
+  for (const { org_id: orgId } of orgs) {
+    const due = await all<{ id: string; next_due_date: string }>(
+      db,
+      `SELECT id, next_due_date FROM recurring_expenses WHERE org_id = ? AND is_active = 1 AND next_due_date <= ?`,
+      orgId,
+      today,
+    );
+    if (!due.length) continue;
+    const acc = await first<{ id: string }>(
+      db,
+      `SELECT m.id FROM money_accounts m JOIN business_units b ON b.id = m.business_unit_id
+        WHERE m.org_id = ? AND m.is_active = 1 AND m.kind = 'cash'
+        ORDER BY CASE b.kind WHEN 'farm' THEN 0 ELSE 1 END, m.created_at LIMIT 1`,
+      orgId,
+    );
+    if (!acc) continue;
+    const owner = await first<{ user_id: string }>(
+      db,
+      `SELECT m.user_id FROM memberships m JOIN roles r ON r.id = m.role_id
+        WHERE m.org_id = ? AND m.status = 'active' AND r.key = 'owner' LIMIT 1`,
+      orgId,
+    );
+    const actor = { orgId, userId: owner?.user_id ?? null, permissions: [...PERMISSIONS] };
+    for (const r of due) {
+      const res = await runCommand(orgId, actor, {
+        name: 'recurring.post',
+        idempotencyKey: `auto-rec:${r.id}:${r.next_due_date}`,
+        payload: { recurringId: r.id, expenseId: uuidv7(), date: today, moneyAccountId: acc.id },
+      });
+      if (res.body.ok) posted++;
+    }
+  }
+  return posted;
 }

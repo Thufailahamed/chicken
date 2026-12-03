@@ -1,6 +1,6 @@
 import type { CommandInput, CommandName } from '@farm/shared';
 import type { CommandContext } from '../engine/context';
-import { partyCreate, partyUpdate, rolePermissionsSet, settingsUpdate, userCreate, userUpdate } from './admin';
+import { integrationCreate, integrationUpdate, partyCreate, partyUpdate, rolePermissionsSet, settingsUpdate, userCreate, userUpdate } from './admin';
 import { expenseCategoryCreate, expenseCreate, recurringCreate, recurringPost, recurringUpdate, salaryAccrue, workerCreate, workerUpdate } from './expenses';
 import { itemCreate, itemUpdate, stockAdjust, stockConsume, stockTransfer } from './inventory';
 import { bankReconcile, moneyAccountCreate, moneyTransfer, ownerCapital } from './money';
@@ -57,4 +57,6 @@ export const handlers: Handlers = {
   'user.update': userUpdate,
   'recurring.post': recurringPost,
   'recurring.update': recurringUpdate,
+  'integration.create': integrationCreate,
+  'integration.update': integrationUpdate,
 };
