@@ -7,7 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSync } from '../lib/outbox';
-import { C, F, R, shadow } from './theme';
+import { C, F, R, shadow, useColors } from './theme';
 
 export { C, F, R } from './theme';
 export type IconName = ComponentProps<typeof Feather>['name'];
@@ -27,12 +27,15 @@ const VARIANTS: Record<Variant, TextStyle> = {
 };
 
 export function T({ v = 'body', color, style, ...p }: TextProps & { v?: Variant; color?: string }) {
-  return <Text {...p} style={[{ color: C.text }, VARIANTS[v], color ? { color } : null, style]} />;
+  const c = useColors();
+  const baseColor = v === 'label' || v === 'caption' ? c.muted : c.text;
+  return <Text {...p} style={[VARIANTS[v], { color: color ?? baseColor }, style]} />;
 }
 
-export const Icon = ({ name, size = 20, color = C.text }: { name: IconName; size?: number; color?: string }) => (
-  <Feather name={name} size={size} color={color} />
-);
+export const Icon = ({ name, size = 20, color }: { name: IconName; size?: number; color?: string }) => {
+  const c = useColors();
+  return <Feather name={name} size={size} color={color ?? c.text} />;
+};
 
 // ============================================================================ layout
 /**
@@ -41,8 +44,9 @@ export const Icon = ({ name, size = 20, color = C.text }: { name: IconName; size
  */
 export function Screen({ children, scroll = true, title, subtitle, right }: { children: ReactNode; scroll?: boolean; title?: string; subtitle?: string; right?: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const c = useColors();
   const header = title ? (
-    <View style={[s.pageHeader, { paddingTop: insets.top + 10 }]}>
+    <View style={[s.pageHeader, { paddingTop: insets.top + 10, backgroundColor: c.bg }]}>
       <View style={{ flex: 1 }}>
         {subtitle ? <T v="caption">{subtitle}</T> : null}
         <T v="title">{title}</T>
@@ -51,7 +55,7 @@ export function Screen({ children, scroll = true, title, subtitle, right }: { ch
     </View>
   ) : null;
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['left', 'right']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['left', 'right']}>
       {header}
       <SyncBanner />
       {scroll ? (
@@ -67,8 +71,9 @@ export function Screen({ children, scroll = true, title, subtitle, right }: { ch
 
 function SyncBanner() {
   const { online, pending, failed, syncing } = useSync();
+  const c = useColors();
   if (online && !pending && !failed) return null;
-  const tone = failed ? C.danger : online ? C.primary : C.warn;
+  const tone = failed ? c.danger : online ? c.primary : c.warn;
   const text = !online ? `Offline · ${pending} saved on this phone` : failed ? `${failed} entries need attention` : `${syncing ? 'Syncing' : 'Waiting to sync'} · ${pending}`;
   return (
     <Pressable onPress={() => router.push('/sync')} style={[s.banner, { backgroundColor: tone }]}>
@@ -81,37 +86,47 @@ function SyncBanner() {
 const InCard = createContext(false);
 
 export function Card({ children, title, action, onAction, style, padded = true }: { children?: ReactNode; title?: string; action?: string; onAction?: () => void; style?: StyleProp<ViewStyle>; padded?: boolean }) {
+  const c = useColors();
   return (
-    <View style={[s.card, !padded && { paddingHorizontal: 0, paddingVertical: 6 }, style]}>
+    <View style={[s.card, { backgroundColor: c.card, borderWidth: 1, borderColor: c.line }, !padded && { paddingHorizontal: 0, paddingVertical: 6 }, style]}>
       {title ? <SectionHeader title={title} action={action} onAction={onAction} inset={!padded} /> : null}
       <InCard.Provider value={padded}>{children}</InCard.Provider>
     </View>
   );
 }
 
-export const SectionHeader = ({ title, action, onAction, inset }: { title: string; action?: string; onAction?: () => void; inset?: boolean }) => (
-  <View style={[s.sectionHeader, inset && { paddingHorizontal: 16, paddingTop: 10 }]}>
-    <T v="h1" style={{ fontSize: 18 }}>{title}</T>
-    {action ? (
-      <Pressable hitSlop={8} onPress={onAction}>
-        <T v="bodyStrong" color={C.primary} style={{ fontSize: 14 }}>{action}</T>
-      </Pressable>
-    ) : null}
-  </View>
-);
+export const SectionHeader = ({ title, action, onAction, inset }: { title: string; action?: string; onAction?: () => void; inset?: boolean }) => {
+  const c = useColors();
+  return (
+    <View style={[s.sectionHeader, inset && { paddingHorizontal: 16, paddingTop: 10 }]}>
+      <T v="h1" style={{ fontSize: 18 }}>{title}</T>
+      {action ? (
+        <Pressable hitSlop={8} onPress={onAction}>
+          <T v="bodyStrong" color={c.primary} style={{ fontSize: 14 }}>{action}</T>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+};
 
 /** Dark hero panel (the "Today's sales" card). */
-export const HeroCard = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.hero, style]}>{children}</View>;
+export const HeroCard = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => {
+  const c = useColors();
+  return <View style={[s.hero, { backgroundColor: c.hero }, style]}>{children}</View>;
+};
 
-export const Stat = ({ label, value, tone, sub }: { label: string; value: string; tone?: 'danger' | 'good'; sub?: string }) => (
-  <View style={s.stat}>
-    <T v="caption">{label}</T>
-    <T v="h1" style={{ fontVariant: ['tabular-nums'], marginTop: 4 }} color={tone === 'danger' ? C.danger : tone === 'good' ? C.primary : C.text}>
-      {value}
-    </T>
-    {sub ? <T v="caption" style={{ marginTop: 2 }}>{sub}</T> : null}
-  </View>
-);
+export const Stat = ({ label, value, tone, sub }: { label: string; value: string; tone?: 'danger' | 'good'; sub?: string }) => {
+  const c = useColors();
+  return (
+    <View style={[s.stat, { backgroundColor: c.sunken }]}>
+      <T v="caption">{label}</T>
+      <T v="h1" style={{ fontVariant: ['tabular-nums'], marginTop: 4 }} color={tone === 'danger' ? c.danger : tone === 'good' ? c.primary : c.text}>
+        {value}
+      </T>
+      {sub ? <T v="caption" style={{ marginTop: 2 }}>{sub}</T> : null}
+    </View>
+  );
+};
 
 export const StatGrid = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{children}</View>;
 
@@ -121,14 +136,20 @@ export function Row({
   left: string; right?: string; sub?: string; onPress?: () => void; onLongPress?: () => void;
   icon?: IconName; iconTone?: 'neutral' | 'green' | 'warn' | 'danger'; trailing?: ReactNode; dot?: 'warn' | 'danger' | 'good';
 }) {
-  const tones = { neutral: [C.sunken, C.text], green: [C.primarySoft, C.primary], warn: [C.warnSoft, C.warn], danger: [C.dangerSoft, C.danger] } as const;
+  const c = useColors();
+  const tones = { neutral: [c.sunken, c.text], green: [c.primarySoft, c.primary], warn: [c.warnSoft, c.warn], danger: [c.dangerSoft, c.danger] } as const;
   const inCard = useContext(InCard);
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
       disabled={!onPress && !onLongPress}
-      style={({ pressed }) => [s.row, inCard && s.rowInCard, pressed && { backgroundColor: C.sunken }]}
+      style={({ pressed }) => [
+        s.row,
+        { backgroundColor: c.card },
+        inCard && [s.rowInCard, { borderBottomColor: c.line }],
+        pressed && { backgroundColor: c.sunken },
+      ]}
     >
       {icon ? (
         <View style={[s.rowIcon, { backgroundColor: tones[iconTone][0] }]}>
@@ -139,27 +160,28 @@ export function Row({
         <T v="bodyStrong" numberOfLines={2}>{left}</T>
         {sub ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {dot ? <View style={[s.dot, { backgroundColor: dot === 'warn' ? C.warn : dot === 'danger' ? C.danger : C.mint }]} /> : null}
+            {dot ? <View style={[s.dot, { backgroundColor: dot === 'warn' ? c.warn : dot === 'danger' ? c.danger : c.mint }]} /> : null}
             <T v="caption" style={{ flexShrink: 1 }}>{sub}</T>
           </View>
         ) : null}
       </View>
       {right ? <T v="money" style={{ marginLeft: 8 }}>{right}</T> : null}
       {trailing}
-      {onPress && !right && !trailing ? <Icon name="chevron-right" size={18} color={C.faint} /> : null}
+      {onPress && !right && !trailing ? <Icon name="chevron-right" size={18} color={c.faint} /> : null}
     </Pressable>
   );
 }
 
 type BtnKind = 'primary' | 'secondary' | 'danger' | 'mint' | 'dark' | 'ghost';
 export function Button({ title, onPress, kind = 'primary', busy, disabled, icon, small }: { title: string; onPress: () => void; kind?: BtnKind; busy?: boolean; disabled?: boolean; icon?: IconName; small?: boolean }) {
+  const c = useColors();
   const look: Record<BtnKind, [string, string, string?]> = {
-    primary: [C.primary, C.white],
-    mint: [C.mint, C.hero],
-    dark: [C.heroLine, C.white],
-    danger: [C.danger, C.white],
-    secondary: [C.card, C.text, C.line],
-    ghost: ['transparent', C.primary],
+    primary: [c.primary, c.white],
+    mint: [c.mint, c.hero],
+    dark: [c.heroLine, c.white],
+    danger: [c.danger, c.white],
+    secondary: [c.card, c.text, c.line],
+    ghost: ['transparent', c.primary],
   };
   const [bg, fg, border] = look[kind];
   return (
@@ -186,26 +208,33 @@ export function Button({ title, onPress, kind = 'primary', busy, disabled, icon,
   );
 }
 
-/** Square white icon button used in page headers. */
-export const IconButton = ({ name, onPress, badge }: { name: IconName; onPress: () => void; badge?: boolean }) => (
-  <Pressable onPress={onPress} hitSlop={6} style={({ pressed }) => [s.iconBtn, pressed && { backgroundColor: C.sunken }]}>
-    <Icon name={name} size={19} />
-    {badge ? <View style={s.iconBadge} /> : null}
-  </Pressable>
-);
+/** Square icon button used in page headers. */
+export const IconButton = ({ name, onPress, badge }: { name: IconName; onPress: () => void; badge?: boolean }) => {
+  const c = useColors();
+  return (
+    <Pressable onPress={onPress} hitSlop={6} style={({ pressed }) => [s.iconBtn, { backgroundColor: c.card, borderWidth: 1, borderColor: c.line }, pressed && { backgroundColor: c.sunken }]}>
+      <Icon name={name} size={19} color={c.text} />
+      {badge ? <View style={[s.iconBadge, { backgroundColor: c.copper, borderColor: c.card }]} /> : null}
+    </Pressable>
+  );
+};
 
 /** Rounded icon tile with caption (Scan / Receive / Count style quick actions). */
-export const ActionTile = ({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) => (
-  <Pressable onPress={onPress} style={({ pressed }) => [s.tile, pressed && { transform: [{ scale: 0.96 }] }]}>
-    <View style={s.tileIcon}>
-      <Icon name={icon} size={22} />
-    </View>
-    <T v="caption" color={C.text} style={{ fontFamily: F.semibold, textAlign: 'center' }} numberOfLines={2}>{label}</T>
-  </Pressable>
-);
+export const ActionTile = ({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) => {
+  const c = useColors();
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [s.tile, pressed && { transform: [{ scale: 0.96 }] }]}>
+      <View style={[s.tileIcon, { backgroundColor: c.card, borderWidth: 1, borderColor: c.line }]}>
+        <Icon name={icon} size={22} color={c.primary} />
+      </View>
+      <T v="caption" color={c.text} style={{ fontFamily: F.semibold, textAlign: 'center' }} numberOfLines={2}>{label}</T>
+    </Pressable>
+  );
+};
 
 export const Pill = ({ label, onPress, tone = 'neutral' }: { label: string; onPress?: () => void; tone?: 'neutral' | 'green' | 'warn' | 'danger' | 'mint' }) => {
-  const tones = { neutral: [C.sunken, C.text], green: [C.primarySoft, C.primary], warn: [C.warnSoft, '#9A6A06'], danger: [C.dangerSoft, C.danger], mint: [C.mintSoft, C.mint] } as const;
+  const c = useColors();
+  const tones = { neutral: [c.sunken, c.text], green: [c.primarySoft, c.primary], warn: [c.warnSoft, c.warn], danger: [c.dangerSoft, c.danger], mint: [c.mintSoft, c.mint] } as const;
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={[s.pill, { backgroundColor: tones[tone][0] }]}>
       <T v="caption" color={tones[tone][1]} style={{ fontFamily: F.bold }}>{label}</T>
@@ -215,15 +244,16 @@ export const Pill = ({ label, onPress, tone = 'neutral' }: { label: string; onPr
 
 export function Field({ label, error, ...p }: TextInputProps & { label: string; error?: string }) {
   const [focus, setFocus] = useState(false);
+  const c = useColors();
   return (
     <View style={{ gap: 6 }}>
       <T v="label">{label}</T>
       <TextInput
-        placeholderTextColor={C.faint}
+        placeholderTextColor={c.faint}
         {...p}
         onFocus={(e) => (setFocus(true), p.onFocus?.(e))}
         onBlur={(e) => (setFocus(false), p.onBlur?.(e))}
-        style={[s.input, focus && { borderColor: C.primary, backgroundColor: C.card }, error && { borderColor: C.danger }, p.style]}
+        style={[s.input, { backgroundColor: c.sunken, color: c.text }, focus && { borderColor: c.primary, backgroundColor: c.card }, error && { borderColor: c.danger }, p.style]}
       />
       {error ? <ErrorText>{error}</ErrorText> : null}
     </View>
@@ -240,44 +270,45 @@ export interface Option {
 export function Select({ label, value, options, onChange, placeholder = 'Select…', error }: { label: string; value?: string | null; options: Option[]; onChange: (v: string) => void; placeholder?: string; error?: string }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
+  const c = useColors();
   const cur = options.find((o) => o.value === value);
   const filtered = options.filter((o) => o.label.toLowerCase().includes(q.toLowerCase()));
   return (
     <View style={{ gap: 6 }}>
       <T v="label">{label}</T>
-      <Pressable onPress={() => setOpen(true)} style={[s.input, s.selectBox, error && { borderColor: C.danger }]}>
+      <Pressable onPress={() => setOpen(true)} style={[s.input, s.selectBox, { backgroundColor: c.sunken }, error && { borderColor: c.danger }]}>
         <View style={{ flex: 1 }}>
-          <T v="body" color={cur ? C.text : C.faint}>{cur ? cur.label : placeholder}</T>
+          <T v="body" color={cur ? c.text : c.faint}>{cur ? cur.label : placeholder}</T>
           {cur?.sub ? <T v="caption">{cur.sub}</T> : null}
         </View>
-        <Icon name="chevron-down" size={18} color={C.muted} />
+        <Icon name="chevron-down" size={18} color={c.muted} />
       </Pressable>
       {error ? <ErrorText>{error}</ErrorText> : null}
       <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
         <InCard.Provider value={false}>
-        <View style={{ flex: 1, backgroundColor: C.bg }}>
+        <View style={{ flex: 1, backgroundColor: c.bg }}>
           <View style={{ padding: 20, gap: 12 }}>
-            <View style={s.grabber} />
+            <View style={[s.grabber, { backgroundColor: c.line }]} />
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <T v="h1" style={{ flex: 1 }}>{label}</T>
               <IconButton name="x" onPress={() => setOpen(false)} />
             </View>
             {options.length > 6 ? (
-              <View style={[s.input, s.selectBox]}>
-                <Icon name="search" size={18} color={C.muted} />
-                <TextInput placeholder="Search" placeholderTextColor={C.faint} value={q} onChangeText={setQ} style={{ flex: 1, fontFamily: F.medium, fontSize: 16, color: C.text }} />
+              <View style={[s.input, s.selectBox, { backgroundColor: c.sunken }]}>
+                <Icon name="search" size={18} color={c.muted} />
+                <TextInput placeholder="Search" placeholderTextColor={c.faint} value={q} onChangeText={setQ} style={{ flex: 1, fontFamily: F.medium, fontSize: 16, color: c.text }} />
               </View>
             ) : null}
           </View>
           <FlatList
             data={filtered}
             keyExtractor={(o) => o.value}
-            contentContainerStyle={{ marginHorizontal: 16, backgroundColor: C.card, borderRadius: R.card, overflow: 'hidden' }}
+            contentContainerStyle={{ marginHorizontal: 16, backgroundColor: c.card, borderRadius: R.card, overflow: 'hidden' }}
             renderItem={({ item }) => (
               <Row
                 left={item.label}
                 sub={item.sub}
-                trailing={item.value === value ? <Icon name="check-circle" size={20} color={C.primary} /> : <View />}
+                trailing={item.value === value ? <Icon name="check-circle" size={20} color={c.primary} /> : <View />}
                 onPress={() => (onChange(item.value), setOpen(false), setQ(''))}
               />
             )}
@@ -292,14 +323,15 @@ export function Select({ label, value, options, onChange, placeholder = 'Select�
 
 /** Pill filter chips (All 5 · Bakery 2 style). `count` adds a small badge. */
 export function Segmented<V extends string>({ value, options, onChange, scroll }: { value: V; options: { value: V; label: string; count?: number }[]; onChange: (v: V) => void; scroll?: boolean }) {
+  const c = useColors();
   const chips = options.map((o) => {
     const on = value === o.value;
     return (
-      <Pressable key={o.value} onPress={() => onChange(o.value)} style={[s.chip, on ? s.chipOn : null, !scroll && { flexGrow: 1 }]}>
-        <T v="bodyStrong" color={on ? C.white : C.text} style={{ fontSize: 14, textAlign: 'center' }}>{o.label}</T>
+      <Pressable key={o.value} onPress={() => onChange(o.value)} style={[s.chip, { backgroundColor: on ? c.hero : c.card, borderColor: on ? c.hero : c.line }, !scroll && { flexGrow: 1 }]}>
+        <T v="bodyStrong" color={on ? c.white : c.text} style={{ fontSize: 14, textAlign: 'center' }}>{o.label}</T>
         {o.count !== undefined ? (
-          <View style={[s.chipCount, on && { backgroundColor: C.mint }]}>
-            <T v="caption" color={on ? C.hero : C.primary} style={{ fontFamily: F.bold, fontSize: 11 }}>{o.count}</T>
+          <View style={[s.chipCount, { backgroundColor: on ? c.mint : c.primarySoft }]}>
+            <T v="caption" color={on ? c.hero : c.primary} style={{ fontFamily: F.bold, fontSize: 11 }}>{o.count}</T>
           </View>
         ) : null}
       </Pressable>
@@ -316,13 +348,14 @@ export function Segmented<V extends string>({ value, options, onChange, scroll }
 
 /** On/off row used for permission lists and flags. */
 export function Toggle({ label, value, onChange, sub }: { label: string; value: boolean; onChange: (v: boolean) => void; sub?: string }) {
+  const c = useColors();
   return (
-    <Pressable onPress={() => onChange(!value)} style={s.row} accessibilityRole="switch" accessibilityState={{ checked: value }}>
+    <Pressable onPress={() => onChange(!value)} style={[s.row, { backgroundColor: c.card }]} accessibilityRole="switch" accessibilityState={{ checked: value }}>
       <View style={{ flex: 1 }}>
         <T v="bodyStrong">{label}</T>
         {sub ? <T v="caption">{sub}</T> : null}
       </View>
-      <View style={[s.switch, value && { backgroundColor: C.primary, alignItems: 'flex-end' }]}>
+      <View style={[s.switch, { backgroundColor: value ? c.primary : c.line, alignItems: value ? 'flex-end' : 'flex-start' }]}>
         <View style={s.knob} />
       </View>
     </Pressable>
@@ -331,6 +364,7 @@ export function Toggle({ label, value, onChange, sub }: { label: string; value: 
 
 /** Tiny bar chart for the hero card. Last bar is "today" (mint dot). */
 export function BarChart({ values, height = 92 }: { values: number[]; height?: number }) {
+  const c = useColors();
   const max = Math.max(1, ...values);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 7, height }}>
@@ -339,8 +373,8 @@ export function BarChart({ values, height = 92 }: { values: number[]; height?: n
         const h = Math.max(8, Math.round((v / max) * height));
         return (
           <View key={i} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height }}>
-            {isToday ? <View style={[s.dot, { backgroundColor: C.mint, marginBottom: 4, width: 7, height: 7 }]} /> : null}
-            <View style={{ width: '100%', height: h, borderRadius: 6, backgroundColor: v > 0 ? C.mint : C.heroLine, opacity: isToday ? 1 : 0.85 }} />
+            {isToday ? <View style={[s.dot, { backgroundColor: c.copper, marginBottom: 4, width: 7, height: 7 }]} /> : null}
+            <View style={{ width: '100%', height: h, borderRadius: 6, backgroundColor: v > 0 ? (isToday ? c.copper : c.mint) : c.heroLine, opacity: isToday ? 1 : 0.85 }} />
           </View>
         );
       })}
@@ -348,35 +382,42 @@ export function BarChart({ values, height = 92 }: { values: number[]; height?: n
   );
 }
 
-export const Avatar = ({ name, size = 44 }: { name: string; size?: number }) => (
-  <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' }}>
-    <T v="h2" color={C.white}>{name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</T>
-  </View>
-);
+export const Avatar = ({ name, size = 44 }: { name: string; size?: number }) => {
+  const c = useColors();
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>
+      <T v="h2" color={c.white}>{name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</T>
+    </View>
+  );
+};
 
 /** Sticky dark summary bar at the bottom of entry screens (the "Ticket · Charge" bar). */
-export const TicketBar = ({ title, sub, amount, action, onAction, busy }: { title: string; sub?: string; amount: string; action: string; onAction: () => void; busy?: boolean }) => (
-  <View style={s.ticket}>
-    <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
-      <T v="bodyStrong" color={C.white}>{title}</T>
-      {sub ? <T v="caption" color={C.heroMuted} numberOfLines={1}>{sub}</T> : null}
+export const TicketBar = ({ title, sub, amount, action, onAction, busy }: { title: string; sub?: string; amount: string; action: string; onAction: () => void; busy?: boolean }) => {
+  const c = useColors();
+  return (
+    <View style={[s.ticket, { backgroundColor: c.hero }]}>
+      <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
+        <T v="bodyStrong" color={c.white}>{title}</T>
+        {sub ? <T v="caption" color={c.heroMuted} numberOfLines={1}>{sub}</T> : null}
+      </View>
+      <T v="h1" color={c.white} numberOfLines={1} style={{ fontVariant: ['tabular-nums'], marginRight: 12, fontSize: 18, flexShrink: 0 }}>{amount}</T>
+      <Pressable onPress={onAction} disabled={busy} style={({ pressed }) => [s.ticketBtn, { backgroundColor: c.copper }, pressed && { opacity: 0.8 }]}>
+        {busy ? <ActivityIndicator color={c.white} /> : <T v="bodyStrong" color={c.white} style={{ fontFamily: F.bold }}>{action}</T>}
+      </Pressable>
     </View>
-    <T v="h1" color={C.white} numberOfLines={1} style={{ fontVariant: ['tabular-nums'], marginRight: 12, fontSize: 18, flexShrink: 0 }}>{amount}</T>
-    <Pressable onPress={onAction} disabled={busy} style={({ pressed }) => [s.ticketBtn, pressed && { opacity: 0.8 }]}>
-      {busy ? <ActivityIndicator color={C.hero} /> : <T v="bodyStrong" color={C.hero} style={{ fontFamily: F.bold }}>{action}</T>}
-    </Pressable>
-  </View>
-);
+  );
+};
 
 /** − n + quantity control. */
 export function Stepper({ value, onChange, min = 0, max }: { value: number; onChange: (n: number) => void; min?: number; max?: number }) {
+  const c = useColors();
   const btn = (icon: IconName, next: number, disabled: boolean) => (
-    <Pressable disabled={disabled} onPress={() => onChange(next)} hitSlop={6} style={[s.stepBtn, disabled && { opacity: 0.35 }]}>
-      <Icon name={icon} size={16} />
+    <Pressable disabled={disabled} onPress={() => onChange(next)} hitSlop={6} style={[s.stepBtn, { backgroundColor: c.card }, disabled && { opacity: 0.35 }]}>
+      <Icon name={icon} size={16} color={c.text} />
     </Pressable>
   );
   return (
-    <View style={s.stepper}>
+    <View style={[s.stepper, { backgroundColor: c.sunken }]}>
       {btn('minus', value - 1, value <= min)}
       <TextInput
         keyboardType="number-pad"
@@ -385,7 +426,7 @@ export function Stepper({ value, onChange, min = 0, max }: { value: number; onCh
           const n = Number(t.replace(/\D/g, '') || 0);
           onChange(max !== undefined ? Math.min(n, max) : n);
         }}
-        style={{ minWidth: 34, textAlign: 'center', fontFamily: F.bold, fontSize: 16, color: C.text }}
+        style={{ minWidth: 34, textAlign: 'center', fontFamily: F.bold, fontSize: 16, color: c.text }}
       />
       {btn('plus', value + 1, max !== undefined && value >= max)}
     </View>
@@ -394,13 +435,19 @@ export function Stepper({ value, onChange, min = 0, max }: { value: number; onCh
 
 export const Muted = ({ children }: { children: ReactNode }) => <T v="caption" style={{ fontSize: 13, lineHeight: 18 }}>{children}</T>;
 export const H = ({ children }: { children: ReactNode }) => <T v="h1">{children}</T>;
-export const ErrorText = ({ children }: { children: ReactNode }) => (
-  <View style={s.error}>
-    <Icon name="alert-circle" size={16} color={C.danger} />
-    <T v="caption" color={C.danger} style={{ flex: 1, fontSize: 13 }}>{children}</T>
-  </View>
-);
-export const Loading = () => <ActivityIndicator style={{ margin: 32 }} color={C.primary} />;
+export const ErrorText = ({ children }: { children: ReactNode }) => {
+  const c = useColors();
+  return (
+    <View style={[s.error, { backgroundColor: c.dangerSoft }]}>
+      <Icon name="alert-circle" size={16} color={c.danger} />
+      <T v="caption" color={c.danger} style={{ flex: 1, fontSize: 13 }}>{children}</T>
+    </View>
+  );
+};
+export const Loading = () => {
+  const c = useColors();
+  return <ActivityIndicator style={{ margin: 32 }} color={c.primary} />;
+};
 
 const s = StyleSheet.create({
   scroll: { padding: 16, gap: 14, paddingBottom: 120 },
