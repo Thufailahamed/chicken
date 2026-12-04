@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { ActionTile, C, Card, EmptyState, F, IconButton, Loading, Pill, R, Row, Screen, T } from '../../components/ui';
+import { ActionTile, Card, EmptyState, F, IconButton, Loading, Pill, R, Row, Screen, StatBand, T } from '../../components/ui';
 import { useColors } from '../../components/theme';
 import { useBatches, useCages } from '../../lib/queries';
 import { today } from '../../lib/config';
@@ -22,17 +22,19 @@ export default function Farm() {
   const batches = useBatches();
   const totalCap = (cages.data ?? []).filter((x) => x.status !== 'inactive').reduce((s, x) => s + x.capacity, 0);
   const occ = (cages.data ?? []).reduce((s, x) => s + x.occupancy, 0);
+  const pctFull = totalCap ? Math.round((occ / totalCap) * 100) : 0;
   return (
-    <Screen title="Farm" right={<IconButton name="plus" onPress={() => router.push('/forms/chick-purchase')} />}>
-      <View style={[s.summary, { backgroundColor: c.hero }]}>
-        <View style={{ flex: 1 }}>
-          <T v="caption" color={c.heroMuted}>Birds housed</T>
-          <T v="title" color={c.white}>{occ}<T v="h2" color={c.heroMuted}> / {totalCap}</T></T>
-        </View>
-        <View style={[s.meterWrap, { backgroundColor: c.heroLine }]}>
-          <View style={[s.meter, { backgroundColor: c.copper, width: `${totalCap ? Math.min(100, (occ / totalCap) * 100) : 0}%` }]} />
-        </View>
-        <T v="caption" color={c.mint} style={{ fontFamily: F.bold }}>{totalCap ? Math.round((occ / totalCap) * 100) : 0}% full</T>
+    <Screen title="Farm" subtitle="Flock & Cages" right={<IconButton name="plus" onPress={() => router.push('/forms/chick-purchase')} />}>
+      <StatBand
+        items={[
+          { label: 'Housed', value: occ },
+          { label: 'Capacity', value: totalCap },
+          { label: 'Occupancy', value: `${pctFull}%`, accent: pctFull >= 85 },
+          { label: 'Batches', value: (batches.data ?? []).length },
+        ]}
+      />
+      <View style={[s.meterWrap, { backgroundColor: c.line }]}>
+        <View style={[s.meter, { backgroundColor: pctFull >= 90 ? c.danger : c.copper, width: `${totalCap ? Math.min(100, (occ / totalCap) * 100) : 0}%` }]} />
       </View>
 
       <View style={s.tiles}>
@@ -81,8 +83,7 @@ export default function Farm() {
 }
 
 const s = StyleSheet.create({
-  summary: { backgroundColor: C.hero, borderRadius: 24, padding: 18, gap: 10 },
-  meterWrap: { height: 10, borderRadius: R.pill, backgroundColor: C.heroLine, overflow: 'hidden' },
-  meter: { height: 10, borderRadius: R.pill, backgroundColor: C.mint },
+  meterWrap: { height: 6, borderRadius: R.pill, overflow: 'hidden', marginTop: -6 },
+  meter: { height: 6, borderRadius: R.pill },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 16 },
 });
