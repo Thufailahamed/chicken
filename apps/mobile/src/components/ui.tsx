@@ -22,7 +22,7 @@ const VARIANTS: Record<Variant, TextStyle> = {
   body: { fontFamily: F.medium, fontSize: 15, lineHeight: 22 },
   bodyStrong: { fontFamily: F.semibold, fontSize: 15 },
   label: { fontFamily: F.semibold, fontSize: 12, letterSpacing: 0.2, color: C.muted },
-  eyebrow: { fontFamily: F.bold, fontSize: 10.5, letterSpacing: 1.6, textTransform: 'uppercase', color: C.muted },
+  eyebrow: { fontFamily: F.bold, fontSize: 10.5, letterSpacing: 0.6, textTransform: 'uppercase', color: C.muted },
   caption: { fontFamily: F.medium, fontSize: 12, color: C.muted },
   money: { fontFamily: F.bold, fontSize: 15, fontVariant: ['tabular-nums'] },
 };
@@ -134,7 +134,7 @@ export const Stat = ({ label, value, tone, sub }: { label: string; value: string
     <View style={[s.stat, { backgroundColor: c.bg, borderWidth: 1, borderColor: c.line }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dotColor }} />
-        <T v="eyebrow" numberOfLines={1} style={{ flex: 1 }}>{label}</T>
+        <T v="eyebrow" style={{ flex: 1 }}>{label}</T>
       </View>
       <T v="h1" style={{ fontVariant: ['tabular-nums'], marginTop: 6, fontSize: 18 }} color={tone === 'danger' ? c.danger : tone === 'good' ? c.primary : c.text}>
         {value}
@@ -550,19 +550,19 @@ export const Loading = () => {
 export function StatBand({ items }: { items: { label: string; value: string | number; accent?: boolean }[] }) {
   const c = useColors();
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: c.hero, borderRadius: R.card, borderWidth: 1, borderColor: c.heroLine, paddingVertical: 14, paddingHorizontal: 6 }}>
+    <View style={{ flexDirection: 'row', backgroundColor: c.hero, borderRadius: R.card, borderWidth: 1, borderColor: c.heroLine, paddingVertical: 14, paddingHorizontal: 4 }}>
       {items.map((it, i) => (
         <View
           key={it.label}
           style={[
-            { flex: 1, alignItems: 'center', paddingHorizontal: 6, gap: 3 },
+            { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, gap: 4 },
             i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.heroLine },
           ]}
         >
-          <T v="h1" color={it.accent ? c.copper : c.white} numberOfLines={1} style={{ fontVariant: ['tabular-nums'], fontSize: 17 }}>
+          <T v="h1" color={it.accent ? c.copper : c.white} adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={1} style={{ fontVariant: ['tabular-nums'], fontSize: 16, textAlign: 'center' }}>
             {String(it.value)}
           </T>
-          <T v="eyebrow" color={c.heroMuted} numberOfLines={1} style={{ fontSize: 9.5, letterSpacing: 1.2 }}>
+          <T v="eyebrow" color={c.heroMuted} style={{ fontSize: 9.5, letterSpacing: 0.4, textAlign: 'center' }}>
             {it.label}
           </T>
         </View>
