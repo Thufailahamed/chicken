@@ -51,9 +51,14 @@ export function Screen({ children, scroll = true, title, subtitle, right }: { ch
     Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }).start();
   }, [opacity]);
   const header = title ? (
-    <View style={[s.pageHeader, { paddingTop: insets.top + 10, backgroundColor: c.bg }]}>
-      <View style={{ flex: 1 }}>
-        {subtitle ? <T v="caption">{subtitle}</T> : null}
+    <View style={[s.pageHeader, { paddingTop: insets.top + 12, backgroundColor: c.bg }]}>
+      <View style={{ flex: 1, gap: 2 }}>
+        {subtitle ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 2 }}>
+            <View style={{ width: 16, height: 1.5, backgroundColor: c.copper }} />
+            <T v="eyebrow" color={c.copper}>{subtitle}</T>
+          </View>
+        ) : null}
         <T v="title">{title}</T>
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>{right}</View>
@@ -540,6 +545,56 @@ export const Loading = () => {
   const c = useColors();
   return <ActivityIndicator style={{ margin: 32 }} color={c.primary} />;
 };
+
+/** Architectural dark KPI band with hairline vertical dividers (adapted from editorial StatBand). */
+export function StatBand({ items }: { items: { label: string; value: string | number; accent?: boolean }[] }) {
+  const c = useColors();
+  return (
+    <View style={{ flexDirection: 'row', backgroundColor: c.hero, borderRadius: R.card, borderWidth: 1, borderColor: c.heroLine, paddingVertical: 14, paddingHorizontal: 6 }}>
+      {items.map((it, i) => (
+        <View
+          key={it.label}
+          style={[
+            { flex: 1, alignItems: 'center', paddingHorizontal: 6, gap: 3 },
+            i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.heroLine },
+          ]}
+        >
+          <T v="h1" color={it.accent ? c.copper : c.white} numberOfLines={1} style={{ fontVariant: ['tabular-nums'], fontSize: 17 }}>
+            {String(it.value)}
+          </T>
+          <T v="eyebrow" color={c.heroMuted} numberOfLines={1} style={{ fontSize: 9.5, letterSpacing: 1.2 }}>
+            {it.label}
+          </T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Compact inline search bar with clear button. */
+export function SearchField({ value, onChangeText, placeholder = 'Search…' }: { value: string; onChangeText: (v: string) => void; placeholder?: string }) {
+  const c = useColors();
+  return (
+    <View style={[s.input, s.selectBox, { backgroundColor: c.card, borderColor: c.line, paddingVertical: 10 }]}>
+      <Icon name="search" size={16} color={c.muted} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={c.faint}
+        autoCorrect={false}
+        autoCapitalize="none"
+        returnKeyType="search"
+        style={{ flex: 1, fontFamily: F.medium, fontSize: 15, color: c.text, paddingVertical: 0 }}
+      />
+      {value ? (
+        <Pressable hitSlop={8} onPress={() => onChangeText('')}>
+          <Icon name="x" size={16} color={c.muted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
 
 export function EmptyState({
   icon = 'inbox',
