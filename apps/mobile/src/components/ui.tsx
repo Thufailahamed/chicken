@@ -13,22 +13,23 @@ export { C, F, R } from './theme';
 export type IconName = ComponentProps<typeof Feather>['name'];
 
 // ============================================================================ typography
-type Variant = 'display' | 'title' | 'h1' | 'h2' | 'body' | 'bodyStrong' | 'label' | 'caption' | 'money';
+type Variant = 'display' | 'title' | 'h1' | 'h2' | 'body' | 'bodyStrong' | 'label' | 'eyebrow' | 'caption' | 'money';
 const VARIANTS: Record<Variant, TextStyle> = {
-  display: { fontFamily: F.heavy, fontSize: 38, letterSpacing: -0.6, lineHeight: 46 },
-  title: { fontFamily: F.heavy, fontSize: 30, letterSpacing: -0.8, lineHeight: 36 },
-  h1: { fontFamily: F.bold, fontSize: 20, letterSpacing: -0.4 },
+  display: { fontFamily: F.heavy, fontSize: 36, letterSpacing: -0.9, lineHeight: 42 },
+  title: { fontFamily: F.heavy, fontSize: 28, letterSpacing: -0.7, lineHeight: 34 },
+  h1: { fontFamily: F.bold, fontSize: 19, letterSpacing: -0.4 },
   h2: { fontFamily: F.bold, fontSize: 16, letterSpacing: -0.2 },
-  body: { fontFamily: F.medium, fontSize: 15 },
+  body: { fontFamily: F.medium, fontSize: 15, lineHeight: 22 },
   bodyStrong: { fontFamily: F.semibold, fontSize: 15 },
-  label: { fontFamily: F.semibold, fontSize: 13, color: C.muted },
+  label: { fontFamily: F.semibold, fontSize: 12, letterSpacing: 0.2, color: C.muted },
+  eyebrow: { fontFamily: F.bold, fontSize: 10.5, letterSpacing: 1.6, textTransform: 'uppercase', color: C.muted },
   caption: { fontFamily: F.medium, fontSize: 12, color: C.muted },
   money: { fontFamily: F.bold, fontSize: 15, fontVariant: ['tabular-nums'] },
 };
 
 export function T({ v = 'body', color, style, ...p }: TextProps & { v?: Variant; color?: string }) {
   const c = useColors();
-  const baseColor = v === 'label' || v === 'caption' ? c.muted : c.text;
+  const baseColor = v === 'label' || v === 'caption' || v === 'eyebrow' ? c.muted : c.text;
   return <Text {...p} style={[VARIANTS[v], { color: color ?? baseColor }, style]} />;
 }
 
@@ -105,28 +106,32 @@ export const SectionHeader = ({ title, action, onAction, inset }: { title: strin
   const c = useColors();
   return (
     <View style={[s.sectionHeader, inset && { paddingHorizontal: 16, paddingTop: 10 }]}>
-      <T v="h1" style={{ fontSize: 18 }}>{title}</T>
+      <T v="eyebrow" color={c.muted}>{title}</T>
       {action ? (
         <Pressable hitSlop={8} onPress={onAction}>
-          <T v="bodyStrong" color={c.primary} style={{ fontSize: 14 }}>{action}</T>
+          <T v="bodyStrong" color={c.primary} style={{ fontSize: 13 }}>{action}</T>
         </Pressable>
       ) : null}
     </View>
   );
 };
 
-/** Dark hero panel (the "Today's sales" card). */
+/** Architectural dark hero panel (the "Today's sales" card). */
 export const HeroCard = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => {
   const c = useColors();
-  return <View style={[s.hero, { backgroundColor: c.hero }, style]}>{children}</View>;
+  return <View style={[s.hero, { backgroundColor: c.hero, borderWidth: 1, borderColor: c.heroLine }, style]}>{children}</View>;
 };
 
 export const Stat = ({ label, value, tone, sub }: { label: string; value: string; tone?: 'danger' | 'good'; sub?: string }) => {
   const c = useColors();
+  const dotColor = tone === 'danger' ? c.danger : tone === 'good' ? c.primary : c.sage;
   return (
-    <View style={[s.stat, { backgroundColor: c.sunken }]}>
-      <T v="caption">{label}</T>
-      <T v="h1" style={{ fontVariant: ['tabular-nums'], marginTop: 4 }} color={tone === 'danger' ? c.danger : tone === 'good' ? c.primary : c.text}>
+    <View style={[s.stat, { backgroundColor: c.bg, borderWidth: 1, borderColor: c.line }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dotColor }} />
+        <T v="eyebrow" numberOfLines={1} style={{ flex: 1 }}>{label}</T>
+      </View>
+      <T v="h1" style={{ fontVariant: ['tabular-nums'], marginTop: 6, fontSize: 18 }} color={tone === 'danger' ? c.danger : tone === 'good' ? c.primary : c.text}>
         {value}
       </T>
       {sub ? <T v="caption" style={{ marginTop: 2 }}>{sub}</T> : null}
@@ -248,17 +253,17 @@ export const Pill = ({ label, onPress, tone = 'neutral' }: { label: string; onPr
   );
 };
 
-export function Field({ label, error, secureTextEntry, ...p }: TextInputProps & { label: string; error?: string }) {
+export function Field({ label, error, secureTextEntry, valid, ...p }: TextInputProps & { label: string; error?: string; valid?: boolean }) {
   const [focus, setFocus] = useState(false);
   const [hidden, setHidden] = useState(!!secureTextEntry);
   const c = useColors();
   return (
     <View style={{ gap: 6 }}>
-      <T v="label">{label}</T>
+      <T v="eyebrow" color={c.muted}>{label}</T>
       <View
         style={[
           s.input,
-          { backgroundColor: c.sunken, flexDirection: 'row', alignItems: 'center', paddingVertical: 0 },
+          { backgroundColor: c.sunken, borderColor: c.line, flexDirection: 'row', alignItems: 'center', paddingVertical: 0 },
           focus && { borderColor: c.primary, backgroundColor: c.card },
           error && { borderColor: c.danger },
         ]}
@@ -269,12 +274,14 @@ export function Field({ label, error, secureTextEntry, ...p }: TextInputProps & 
           secureTextEntry={secureTextEntry ? hidden : false}
           onFocus={(e) => (setFocus(true), p.onFocus?.(e))}
           onBlur={(e) => (setFocus(false), p.onBlur?.(e))}
-          style={[{ flex: 1, paddingVertical: 14, fontSize: 16, fontFamily: F.medium, color: c.text }, p.style]}
+          style={[{ flex: 1, paddingVertical: 14, fontSize: 15, fontFamily: F.medium, color: c.text }, p.style]}
         />
         {secureTextEntry ? (
           <Pressable hitSlop={8} onPress={() => setHidden((v) => !v)} accessibilityLabel={hidden ? 'Show password' : 'Hide password'}>
             <Icon name={hidden ? 'eye' : 'eye-off'} size={18} color={c.muted} />
           </Pressable>
+        ) : valid ? (
+          <Icon name="check-circle" size={18} color={c.primary} />
         ) : null}
       </View>
       {error ? <ErrorText>{error}</ErrorText> : null}
@@ -498,34 +505,34 @@ export function EmptyState({
 }
 
 const s = StyleSheet.create({
-  scroll: { padding: 16, gap: 14, paddingBottom: 120 },
+  scroll: { padding: 16, gap: 14, paddingBottom: 112 },
   pageHeader: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 20, paddingBottom: 8, backgroundColor: C.bg },
   banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 7, marginHorizontal: 16, borderRadius: R.pill, marginBottom: 4 },
-  card: { backgroundColor: C.card, borderRadius: R.card, padding: 16, gap: 10, ...shadow },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 },
-  hero: { backgroundColor: C.hero, borderRadius: 26, padding: 18, gap: 14 },
+  card: { backgroundColor: C.card, borderRadius: R.card, padding: 16, gap: 10 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  hero: { backgroundColor: C.hero, borderRadius: 16, padding: 18, gap: 14 },
   stat: { backgroundColor: C.sunken, borderRadius: R.tile, padding: 12, minWidth: '46%', flexGrow: 1, flexBasis: '46%' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: C.card },
-  rowInCard: { paddingHorizontal: 0, borderRadius: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
-  rowIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  btn: { borderRadius: R.control, paddingVertical: 15, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
-  iconBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', ...shadow },
-  iconBadge: { position: 'absolute', top: 10, right: 11, width: 8, height: 8, borderRadius: 4, backgroundColor: C.mint, borderWidth: 1.5, borderColor: C.card },
-  tile: { width: '23%', alignItems: 'center', gap: 8 },
-  tileIcon: { width: 60, height: 60, borderRadius: 20, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', ...shadow },
-  pill: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: R.pill },
-  input: { backgroundColor: C.sunken, borderWidth: 1.5, borderColor: 'transparent', borderRadius: R.control, paddingHorizontal: 14, paddingVertical: 14, fontSize: 16, fontFamily: F.medium, color: C.text },
+  rowInCard: { paddingHorizontal: 0, borderRadius: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
+  rowIcon: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 7, height: 7, borderRadius: 3.5 },
+  btn: { borderRadius: R.control, paddingVertical: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 42, height: 42, borderRadius: 10, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
+  iconBadge: { position: 'absolute', top: 9, right: 10, width: 7, height: 7, borderRadius: 3.5, backgroundColor: C.mint, borderWidth: 1.5, borderColor: C.card },
+  tile: { width: '23%', alignItems: 'center', gap: 7 },
+  tileIcon: { width: 54, height: 54, borderRadius: 12, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
+  pill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: R.pill },
+  input: { backgroundColor: C.sunken, borderWidth: 1, borderColor: C.line, borderRadius: R.control, paddingHorizontal: 14, paddingVertical: 14, fontSize: 15, fontFamily: F.medium, color: C.text },
   selectBox: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.line },
-  chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 10, borderRadius: R.pill, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.line },
+  chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: R.control, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   chipOn: { backgroundColor: C.hero, borderColor: C.hero },
   chipCount: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primarySoft },
-  switch: { width: 48, height: 28, borderRadius: 14, backgroundColor: C.line, padding: 3, justifyContent: 'center' },
-  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff' },
-  ticket: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.hero, borderRadius: 22, padding: 10, paddingLeft: 18, ...shadow },
-  ticketBtn: { backgroundColor: C.mint, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 20, minWidth: 96, alignItems: 'center' },
-  stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.sunken, borderRadius: R.pill, padding: 4 },
-  stepBtn: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
-  error: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.dangerSoft, borderRadius: 12, padding: 10 },
+  switch: { width: 46, height: 26, borderRadius: 13, backgroundColor: C.line, padding: 3, justifyContent: 'center' },
+  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff' },
+  ticket: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.hero, borderRadius: 14, padding: 10, paddingLeft: 16 },
+  ticketBtn: { backgroundColor: C.mint, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 18, minWidth: 92, alignItems: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.sunken, borderRadius: R.control, padding: 4 },
+  stepBtn: { width: 30, height: 30, borderRadius: 8, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
+  error: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.dangerSoft, borderRadius: 10, padding: 10 },
 });
