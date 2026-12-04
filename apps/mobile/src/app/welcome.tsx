@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import * as SQLite from 'expo-sqlite';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -56,6 +56,12 @@ export default function Welcome() {
   const dark = useIsDark();
   const slide = SLIDES[step]!;
   const isLast = step === SLIDES.length - 1;
+  const anim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    anim.setValue(0);
+    Animated.timing(anim, { toValue: 1, duration: 220, useNativeDriver: true }).start();
+  }, [step, anim]);
 
   const finish = () => {
     markWelcomed();
@@ -74,7 +80,15 @@ export default function Welcome() {
         </Pressable>
       </View>
 
-      <View style={s.center}>
+      <Animated.View
+        style={[
+          s.center,
+          {
+            opacity: anim,
+            transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
+          },
+        ]}
+      >
         <View style={[s.heroIcon, { backgroundColor: c.hero }]}>
           <Icon name={slide.icon} size={34} color={c.copper} />
         </View>
@@ -96,7 +110,7 @@ export default function Welcome() {
             </View>
           ))}
         </View>
-      </View>
+      </Animated.View>
 
       <View style={s.footer}>
         <View style={s.dots}>
