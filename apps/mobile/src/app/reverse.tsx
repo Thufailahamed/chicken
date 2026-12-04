@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Stack, router } from 'expo-router';
 import { FlatList, View } from 'react-native';
-import { C, ErrorText, Field, Loading, Muted, Row } from '../components/ui';
+import { ErrorText, Field, Loading, Muted, Row } from '../components/ui';
+import { useColors } from '../components/theme';
 import { useApi } from '../lib/queries';
 import { lkr, sourceLabel } from '../lib/format';
 
@@ -9,9 +10,10 @@ interface Tx { source_type: string; source_id: string; date: string; journal_ref
 
 export default function ReverseList() {
   const [q, setQ] = useState('');
+  const c = useColors();
   const list = useApi<Tx[]>(`/v1/transactions${q ? `?q=${encodeURIComponent(q)}` : ''}`);
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Stack.Screen options={{ title: 'Reverse a transaction' }} />
       <View style={{ padding: 12, gap: 6 }}>
         <Field label="Search" value={q} onChangeText={setQ} placeholder="Ref, vendor, description" />
