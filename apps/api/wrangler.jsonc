@@ -1,17 +1,52 @@
 {
-  "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "farm-api",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-11-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true },
-  "d1_databases": [
-    { "binding": "DB", "database_name": "farm-db", "database_id": "REPLACE_WITH_D1_DATABASE_ID", "migrations_dir": "migrations" }
-  ],
-  "r2_buckets": [{ "binding": "ATTACHMENTS", "bucket_name": "farm-attachments" }],
-  "durable_objects": { "bindings": [{ "name": "ORG_WRITER", "class_name": "OrgWriter" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OrgWriter"] }],
-  "triggers": { "crons": ["30 0 * * *"] },
-  "vars": { "ACCESS_TOKEN_TTL_SECONDS": "900", "REFRESH_TOKEN_TTL_DAYS": "30" }
-  // secrets (wrangler secret put): JWT_SECRET, BOOTSTRAP_TOKEN
+	"$schema": "../../node_modules/wrangler/config-schema.json",
+	"name": "farm-api",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-01",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"observability": {
+		"enabled": true
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "farm-db",
+			"database_id": "d75bcac5-5f36-4edb-89b8-cf7f44a21e9c",
+			"migrations_dir": "migrations"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "ATTACHMENTS",
+			"bucket_name": "farm-attachments"
+		}
+	],
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "ORG_WRITER",
+				"class_name": "OrgWriter"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"OrgWriter"
+			]
+		}
+	],
+	"triggers": {
+		"crons": [
+			"30 0 * * *"
+		]
+	},
+	"vars": {
+		"ACCESS_TOKEN_TTL_SECONDS": "900",
+		"REFRESH_TOKEN_TTL_DAYS": "30"
+	}
+	// secrets (wrangler secret put): JWT_SECRET, BOOTSTRAP_TOKEN
 }
