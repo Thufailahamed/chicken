@@ -3,25 +3,28 @@ import { router } from 'expo-router';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FlockoraMark } from '../components/FlockoraLogo';
-import { Button, C, ErrorText, Field, T } from '../components/ui';
+import { useColors, useIsDark } from '../components/theme';
+import { Button, ErrorText, Field, T } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { useT } from '../lib/i18n';
 
 export default function Login() {
   const signIn = useAuth((s) => s.signIn);
   const t = useT();
+  const c = useColors();
+  const dark = useIsDark();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, padding: 24, justifyContent: 'center', gap: 14 }}>
         <View style={s.logo}>
-          <FlockoraMark size={72} />
+          <FlockoraMark size={72} variant={dark ? 'dark' : 'light'} />
         </View>
         <T v="title" style={{ fontSize: 36, lineHeight: 42 }}>{t('login.title')}</T>
-        <T v="body" color={C.muted} style={{ marginBottom: 18 }}>{t('login.subtitle')}</T>
+        <T v="body" color={c.muted} style={{ marginBottom: 18 }}>{t('login.subtitle')}</T>
         <Field label={t('login.email')} autoCapitalize="none" keyboardType="email-address" autoComplete="email" value={email} onChangeText={setEmail} placeholder="you@farm.lk" />
         <Field label={t('login.password')} secureTextEntry autoComplete="password" value={password} onChangeText={setPassword} placeholder="••••••••" />
         {error ? <ErrorText>{error}</ErrorText> : null}
