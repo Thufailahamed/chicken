@@ -13,6 +13,7 @@ import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJa
 import { FlockoraMark } from '../components/FlockoraLogo';
 import { useColors, useIsDark } from '../components/theme';
 import { F, Loading, T } from '../components/ui';
+import { hasSeenWelcome } from './welcome';
 
 export default function RootLayout() {
   const { ready, session, load } = useAuth();
@@ -33,8 +34,8 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (!ready) return;
-    const inAuth = segments[0] === 'login' || segments[0] === 'forgot-password';
-    if (!session && !inAuth) router.replace('/login');
+    const inAuth = segments[0] === 'login' || segments[0] === 'forgot-password' || segments[0] === 'welcome';
+    if (!session && !inAuth) router.replace(hasSeenWelcome() ? '/login' : '/welcome');
     if (session && inAuth) router.replace('/');
     if (session) void syncExpoPushToken();
   }, [ready, session, segments]);
@@ -57,14 +58,17 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="welcome" options={{ headerShown: false }} />
           <Stack.Screen name="login" options={{ headerShown: false }} />
         </Stack>
         {/* keep the navigator mounted so the initial deep link is not lost; cover it until ready */}
         {!ready ? (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, justifyContent: 'center', alignItems: 'center', gap: 12 }]}>
-            <FlockoraMark size={80} variant={dark ? 'dark' : 'light'} />
-            <T v="h1" color={c.text}>Flockora</T>
-            <T v="caption" color={c.muted}>Your poultry farm. Under control.</T>
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, justifyContent: 'center', alignItems: 'center', gap: 14 }]}>
+            <FlockoraMark size={84} variant={dark ? 'dark' : 'light'} />
+            <View style={{ alignItems: 'center', gap: 4 }}>
+              <T v="title" color={c.text}>Flockora</T>
+              <T v="caption" color={c.muted}>Your poultry farm. Under control.</T>
+            </View>
             <Loading />
           </View>
         ) : null}
