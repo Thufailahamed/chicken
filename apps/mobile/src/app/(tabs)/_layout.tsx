@@ -36,8 +36,8 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
             );
           return (
             <Pressable key={route.key} onPress={() => navigateToTab(route.key)} style={s.item} accessibilityRole="tab" accessibilityState={{ selected: focused }}>
-              <Icon name={def.icon} size={22} color={focused ? c.primary : c.faint} />
-              <T v="caption" color={focused ? c.primary : c.faint} style={{ fontFamily: focused ? F.bold : F.medium, fontSize: 11 }}>{label}</T>
+              <Icon name={def.icon} size={21} color={focused ? c.primary : c.faint} />
+              <T v="caption" color={focused ? c.primary : c.faint} style={{ fontFamily: focused ? F.bold : F.medium, fontSize: 11, textAlign: 'center' }}>{label}</T>
             </Pressable>
           );
         })}
@@ -60,9 +60,9 @@ export default function TabsLayout() {
 
 const s = StyleSheet.create({
   bar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingTop: 10, paddingHorizontal: 8,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, paddingHorizontal: 6,
     borderTopWidth: 1,
   },
-  item: { alignItems: 'center', gap: 4, minWidth: 56, paddingVertical: 4 },
-  sell: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 18, paddingVertical: 11, borderRadius: 12 },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 2 },
+  sell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 12, marginHorizontal: 4 },
 });
