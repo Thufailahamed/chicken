@@ -85,8 +85,11 @@ export default function Today() {
     >
       <View style={s.header}>
         <FlockoraMark size={40} variant={dark ? 'dark' : 'light'} />
-        <View style={{ flex: 1 }}>
-          <T v="caption" color={c.muted}>Flockora · {greeting()}</T>
+        <View style={{ flex: 1, gap: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ width: 12, height: 1.5, backgroundColor: c.copper }} />
+            <T v="eyebrow" color={c.copper}>{greeting()}</T>
+          </View>
           <T v="h1" style={{ fontSize: 22 }}>{firstName || session?.orgName}</T>
         </View>
         <IconButton name="refresh-cw" badge={sync.pending + sync.failed > 0} onPress={() => router.push('/sync')} />
