@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { Stack, router } from 'expo-router';
-import { Avatar, Field, IconButton, Loading, Pill, Row, Screen, Segmented } from '../components/ui';
+import { Avatar, IconButton, Loading, Pill, Row, Screen, SearchField, Segmented } from '../components/ui';
 import { useColors } from '../components/theme';
 import { useApi, type Party } from '../lib/queries';
 import { lkr } from '../lib/format';
@@ -15,7 +15,7 @@ export default function Parties() {
     <Screen scroll={false}>
       <Stack.Screen options={{ title: 'Buyers & vendors', headerRight: () => <IconButton name="user-plus" onPress={() => router.push('/forms/party')} /> }} />
       <View style={{ paddingHorizontal: 16, gap: 10, paddingBottom: 8 }}>
-        <Field label="Search" value={q} onChangeText={setQ} placeholder="Name or phone" />
+        <SearchField value={q} onChangeText={setQ} placeholder="Search by name or phone…" />
         <Segmented value={role} onChange={setRole} options={[{ value: 'all', label: 'All' }, { value: 'buyer', label: 'Buyers' }, { value: 'vendor', label: 'Vendors' }]} />
       </View>
       {list.isLoading ? <Loading /> : (
