@@ -40,8 +40,7 @@ export default function RootLayout() {
     if (session) void syncExpoPushToken();
   }, [ready, session, segments]);
 
-  // fonts are bundled and load in milliseconds; rendering before they load would lay text out with the fallback font
-  if (!fontsLoaded) return null;
+  // Keep the root navigator mounted on the first render so expo-router's ROUTE_NAMES_CHANGED action is always handled.
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
@@ -61,8 +60,8 @@ export default function RootLayout() {
           <Stack.Screen name="welcome" options={{ headerShown: false }} />
           <Stack.Screen name="login" options={{ headerShown: false }} />
         </Stack>
-        {/* keep the navigator mounted so the initial deep link is not lost; cover it until ready */}
-        {!ready ? (
+        {/* keep the navigator mounted so the initial deep link is not lost; cover it until fonts & auth are ready */}
+        {!fontsLoaded || !ready ? (
           <View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, justifyContent: 'center', alignItems: 'center', gap: 14 }]}>
             <FlockoraMark size={84} variant={dark ? 'dark' : 'light'} />
             <View style={{ alignItems: 'center', gap: 4 }}>
