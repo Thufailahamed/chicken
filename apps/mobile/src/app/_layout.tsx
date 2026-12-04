@@ -11,11 +11,14 @@ import { setOnApplied, startSyncLoop } from '../lib/outbox';
 import { syncExpoPushToken, unregisterStoredPushToken } from '../lib/push';
 import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans';
 import { FlockoraMark } from '../components/FlockoraLogo';
-import { C, F, Loading, T } from '../components/ui';
+import { useColors, useIsDark } from '../components/theme';
+import { F, Loading, T } from '../components/ui';
 
 export default function RootLayout() {
   const { ready, session, load } = useAuth();
   const segments = useSegments();
+  const c = useColors();
+  const dark = useIsDark();
   const [fontsLoaded] = useFonts({ PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold });
 
   useEffect(() => {
@@ -41,16 +44,16 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <StatusBar style="dark" />
+        <StatusBar style={dark ? 'light' : 'dark'} />
         <Stack
           screenOptions={{
             headerBackTitle: 'Back',
             headerTransparent: false,
-            headerStyle: { backgroundColor: C.bg },
+            headerStyle: { backgroundColor: c.bg },
             headerShadowVisible: false,
-            headerTintColor: C.text,
+            headerTintColor: c.text,
             headerTitleStyle: { fontFamily: F.bold, fontSize: 17 },
-            contentStyle: { backgroundColor: C.bg },
+            contentStyle: { backgroundColor: c.bg },
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -58,10 +61,10 @@ export default function RootLayout() {
         </Stack>
         {/* keep the navigator mounted so the initial deep link is not lost; cover it until ready */}
         {!ready ? (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, justifyContent: 'center', alignItems: 'center', gap: 12 }]}>
-            <FlockoraMark size={80} />
-            <T v="h1" color={C.primary}>Flockora</T>
-            <T v="caption" color={C.muted}>Your poultry farm. Under control.</T>
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, justifyContent: 'center', alignItems: 'center', gap: 12 }]}>
+            <FlockoraMark size={80} variant={dark ? 'dark' : 'light'} />
+            <T v="h1" color={c.text}>Flockora</T>
+            <T v="caption" color={c.muted}>Your poultry farm. Under control.</T>
             <Loading />
           </View>
         ) : null}
