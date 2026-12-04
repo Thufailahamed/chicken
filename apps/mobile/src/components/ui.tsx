@@ -242,19 +242,35 @@ export const Pill = ({ label, onPress, tone = 'neutral' }: { label: string; onPr
   );
 };
 
-export function Field({ label, error, ...p }: TextInputProps & { label: string; error?: string }) {
+export function Field({ label, error, secureTextEntry, ...p }: TextInputProps & { label: string; error?: string }) {
   const [focus, setFocus] = useState(false);
+  const [hidden, setHidden] = useState(!!secureTextEntry);
   const c = useColors();
   return (
     <View style={{ gap: 6 }}>
       <T v="label">{label}</T>
-      <TextInput
-        placeholderTextColor={c.faint}
-        {...p}
-        onFocus={(e) => (setFocus(true), p.onFocus?.(e))}
-        onBlur={(e) => (setFocus(false), p.onBlur?.(e))}
-        style={[s.input, { backgroundColor: c.sunken, color: c.text }, focus && { borderColor: c.primary, backgroundColor: c.card }, error && { borderColor: c.danger }, p.style]}
-      />
+      <View
+        style={[
+          s.input,
+          { backgroundColor: c.sunken, flexDirection: 'row', alignItems: 'center', paddingVertical: 0 },
+          focus && { borderColor: c.primary, backgroundColor: c.card },
+          error && { borderColor: c.danger },
+        ]}
+      >
+        <TextInput
+          placeholderTextColor={c.faint}
+          {...p}
+          secureTextEntry={secureTextEntry ? hidden : false}
+          onFocus={(e) => (setFocus(true), p.onFocus?.(e))}
+          onBlur={(e) => (setFocus(false), p.onBlur?.(e))}
+          style={[{ flex: 1, paddingVertical: 14, fontSize: 16, fontFamily: F.medium, color: c.text }, p.style]}
+        />
+        {secureTextEntry ? (
+          <Pressable hitSlop={8} onPress={() => setHidden((v) => !v)} accessibilityLabel={hidden ? 'Show password' : 'Hide password'}>
+            <Icon name={hidden ? 'eye' : 'eye-off'} size={18} color={c.muted} />
+          </Pressable>
+        ) : null}
+      </View>
       {error ? <ErrorText>{error}</ErrorText> : null}
     </View>
   );
