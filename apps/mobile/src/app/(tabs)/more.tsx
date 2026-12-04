@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Alert } from 'react-native';
 import { Card, Row, Screen, type IconName } from '../../components/ui';
+import { useThemeMode, type ThemeMode } from '../../components/theme';
 import { useAuth } from '../../lib/auth';
 import { useLang, useT, type I18nKey } from '../../lib/i18n';
 
@@ -28,6 +29,9 @@ export default function More() {
   const signOut = useAuth((s) => s.signOut);
   const t = useT();
   const { lang, setLang } = useLang();
+  const { mode, setMode } = useThemeMode();
+  const nextMode: Record<ThemeMode, ThemeMode> = { system: 'light', light: 'dark', dark: 'system' };
+  const modeLabel: Record<ThemeMode, string> = { system: 'System', light: 'Light', dark: 'Dark' };
   return (
     <Screen title={t('more.title')}>
       {GROUPS.map(([titleKey, rows]) => (
@@ -39,7 +43,14 @@ export default function More() {
             ))}
         </Card>
       ))}
-      <Card>
+      <Card title="Preferences">
+        <Row
+          icon={mode === 'dark' ? 'moon' : 'sun'}
+          iconTone="green"
+          left="Appearance"
+          right={modeLabel[mode]}
+          onPress={() => setMode(nextMode[mode])}
+        />
         <Row
           icon="globe"
           iconTone="green"
