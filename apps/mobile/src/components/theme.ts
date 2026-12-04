@@ -102,12 +102,12 @@ export const F = {
   heavy: 'PlusJakartaSans_800ExtraBold',
 };
 
-export const R = { card: 20, tile: 16, control: 14, pill: 999 };
+export const R = { card: 14, tile: 12, control: 10, pill: 999 };
 
 export const shadow = {
-  shadowColor: '#0B1A12',
-  shadowOpacity: 0.05,
-  shadowRadius: 12,
-  shadowOffset: { width: 0, height: 4 },
-  elevation: 2,
+  shadowColor: 'transparent',
+  shadowOpacity: 0,
+  shadowRadius: 0,
+  shadowOffset: { width: 0, height: 0 },
+  elevation: 0,
 };
