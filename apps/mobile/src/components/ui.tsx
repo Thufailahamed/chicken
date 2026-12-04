@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Animated, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Animated, FlatList, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -295,17 +295,58 @@ export interface Option {
   sub?: string;
 }
 
-/** Searchable bottom-sheet picker — fewer keystrokes than typing names. */
+/** Searchable draggable bottom-sheet picker — compact, scrollable, and never takes over the whole screen. */
 export function Select({ label, value, options, onChange, placeholder = 'Select…', error }: { label: string; value?: string | null; options: Option[]; onChange: (v: string) => void; placeholder?: string; error?: string }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const c = useColors();
+  const insets = useSafeAreaInsets();
   const cur = options.find((o) => o.value === value);
   const filtered = options.filter((o) => o.label.toLowerCase().includes(q.toLowerCase()));
+  const dragY = useRef(new Animated.Value(0)).current;
+  const fade = useRef(new Animated.Value(0)).current;
+
+  const close = () => {
+    Animated.parallel([
+      Animated.timing(fade, { toValue: 0, duration: 160, useNativeDriver: true }),
+      Animated.timing(dragY, { toValue: 360, duration: 180, useNativeDriver: true }),
+    ]).start(() => {
+      setOpen(false);
+      setQ('');
+      dragY.setValue(0);
+    });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    dragY.setValue(240);
+    fade.setValue(0);
+    Animated.parallel([
+      Animated.timing(fade, { toValue: 1, duration: 200, useNativeDriver: true }),
+      Animated.spring(dragY, { toValue: 0, damping: 24, stiffness: 260, useNativeDriver: true }),
+    ]).start();
+  }, [open, dragY, fade]);
+
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderMove: (_, g) => {
+        if (g.dy > 0) dragY.setValue(g.dy);
+      },
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > 90 || g.vy > 0.8) {
+          close();
+        } else {
+          Animated.spring(dragY, { toValue: 0, damping: 22, stiffness: 260, useNativeDriver: true }).start();
+        }
+      },
+    }),
+  ).current;
+
   return (
     <View style={{ gap: 6 }}>
-      <T v="label">{label}</T>
-      <Pressable onPress={() => setOpen(true)} style={[s.input, s.selectBox, { backgroundColor: c.sunken }, error && { borderColor: c.danger }]}>
+      <T v="eyebrow" color={c.muted}>{label}</T>
+      <Pressable onPress={() => setOpen(true)} style={[s.input, s.selectBox, { backgroundColor: c.sunken, borderColor: c.line }, error && { borderColor: c.danger }]}>
         <View style={{ flex: 1 }}>
           <T v="body" color={cur ? c.text : c.faint}>{cur ? cur.label : placeholder}</T>
           {cur?.sub ? <T v="caption">{cur.sub}</T> : null}
@@ -313,37 +354,59 @@ export function Select({ label, value, options, onChange, placeholder = 'Select�
         <Icon name="chevron-down" size={18} color={c.muted} />
       </Pressable>
       {error ? <ErrorText>{error}</ErrorText> : null}
-      <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent animationType="none" statusBarTranslucent onRequestClose={close}>
         <InCard.Provider value={false}>
-        <View style={{ flex: 1, backgroundColor: c.bg }}>
-          <View style={{ padding: 20, gap: 12 }}>
-            <View style={[s.grabber, { backgroundColor: c.line }]} />
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <T v="h1" style={{ flex: 1 }}>{label}</T>
-              <IconButton name="x" onPress={() => setOpen(false)} />
-            </View>
-            {options.length > 6 ? (
-              <View style={[s.input, s.selectBox, { backgroundColor: c.sunken }]}>
-                <Icon name="search" size={18} color={c.muted} />
-                <TextInput placeholder="Search" placeholderTextColor={c.faint} value={q} onChangeText={setQ} style={{ flex: 1, fontFamily: F.medium, fontSize: 16, color: c.text }} />
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
+            <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14, 20, 18, 0.45)', opacity: fade }]}>
+              <Pressable style={{ flex: 1 }} onPress={close} />
+            </Animated.View>
+            <Animated.View
+              style={{
+                backgroundColor: c.card,
+                borderTopLeftRadius: 18,
+                borderTopRightRadius: 18,
+                borderTopWidth: 1,
+                borderColor: c.line,
+                maxHeight: '68%',
+                paddingBottom: Math.max(insets.bottom, 14),
+                transform: [{ translateY: dragY }],
+              }}
+            >
+              <View {...pan.panHandlers} style={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 12, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
+                <View style={[s.grabber, { backgroundColor: c.line }]} />
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <T v="h2" style={{ flex: 1 }}>{label}</T>
+                  <IconButton name="x" onPress={close} />
+                </View>
+                {options.length > 5 ? (
+                  <View style={[s.input, s.selectBox, { backgroundColor: c.sunken, borderColor: c.line, paddingVertical: 10 }]}>
+                    <Icon name="search" size={16} color={c.muted} />
+                    <TextInput placeholder="Search" placeholderTextColor={c.faint} value={q} onChangeText={setQ} style={{ flex: 1, fontFamily: F.medium, fontSize: 15, color: c.text, paddingVertical: 0 }} />
+                  </View>
+                ) : null}
               </View>
-            ) : null}
-          </View>
-          <FlatList
-            data={filtered}
-            keyExtractor={(o) => o.value}
-            contentContainerStyle={{ marginHorizontal: 16, backgroundColor: c.card, borderRadius: R.card, overflow: 'hidden' }}
-            renderItem={({ item }) => (
-              <Row
-                left={item.label}
-                sub={item.sub}
-                trailing={item.value === value ? <Icon name="check-circle" size={20} color={c.primary} /> : <View />}
-                onPress={() => (onChange(item.value), setOpen(false), setQ(''))}
+              <FlatList
+                data={filtered}
+                keyExtractor={(o) => o.value}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator
+                bounces
+                style={{ flexGrow: 0 }}
+                renderItem={({ item }) => (
+                  <Row
+                    left={item.label}
+                    sub={item.sub}
+                    trailing={item.value === value ? <Icon name="check-circle" size={19} color={c.primary} /> : undefined}
+                    onPress={() => {
+                      onChange(item.value);
+                      close();
+                    }}
+                  />
+                )}
+                ListEmptyComponent={<T v="caption" style={{ padding: 20, textAlign: 'center' }}>Nothing to choose from yet.</T>}
               />
-            )}
-            ListEmptyComponent={<T v="caption" style={{ padding: 20 }}>Nothing to choose from yet.</T>}
-          />
-        </View>
+            </Animated.View>
+          </KeyboardAvoidingView>
         </InCard.Provider>
       </Modal>
     </View>
