@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { ActionTile, C, Card, F, IconButton, Loading, Muted, Pill, R, Row, Screen, T } from '../../components/ui';
+import { ActionTile, C, Card, EmptyState, F, IconButton, Loading, Pill, R, Row, Screen, T } from '../../components/ui';
+import { useColors } from '../../components/theme';
 import { useBatches, useCages } from '../../lib/queries';
 import { today } from '../../lib/config';
 
@@ -16,21 +17,22 @@ const ACTIONS = [
 ] as const;
 
 export default function Farm() {
+  const c = useColors();
   const cages = useCages();
   const batches = useBatches();
-  const totalCap = (cages.data ?? []).filter((c) => c.status !== 'inactive').reduce((s, c) => s + c.capacity, 0);
-  const occ = (cages.data ?? []).reduce((s, c) => s + c.occupancy, 0);
+  const totalCap = (cages.data ?? []).filter((x) => x.status !== 'inactive').reduce((s, x) => s + x.capacity, 0);
+  const occ = (cages.data ?? []).reduce((s, x) => s + x.occupancy, 0);
   return (
     <Screen title="Farm" right={<IconButton name="plus" onPress={() => router.push('/forms/chick-purchase')} />}>
-      <View style={s.summary}>
+      <View style={[s.summary, { backgroundColor: c.hero }]}>
         <View style={{ flex: 1 }}>
-          <T v="caption" color={C.heroMuted}>Birds housed</T>
-          <T v="title" color={C.white}>{occ}<T v="h2" color={C.heroMuted}> / {totalCap}</T></T>
+          <T v="caption" color={c.heroMuted}>Birds housed</T>
+          <T v="title" color={c.white}>{occ}<T v="h2" color={c.heroMuted}> / {totalCap}</T></T>
         </View>
-        <View style={s.meterWrap}>
-          <View style={[s.meter, { width: `${totalCap ? Math.min(100, (occ / totalCap) * 100) : 0}%` }]} />
+        <View style={[s.meterWrap, { backgroundColor: c.heroLine }]}>
+          <View style={[s.meter, { backgroundColor: c.copper, width: `${totalCap ? Math.min(100, (occ / totalCap) * 100) : 0}%` }]} />
         </View>
-        <T v="caption" color={C.mint} style={{ fontFamily: F.bold }}>{totalCap ? Math.round((occ / totalCap) * 100) : 0}% full</T>
+        <T v="caption" color={c.mint} style={{ fontFamily: F.bold }}>{totalCap ? Math.round((occ / totalCap) * 100) : 0}% full</T>
       </View>
 
       <View style={s.tiles}>
@@ -56,7 +58,9 @@ export default function Farm() {
       </Card>
 
       <Card title="Active batches">
-        {batches.isLoading ? <Loading /> : (batches.data ?? []).length === 0 ? <Muted>No active batches. Buy chicks to start one.</Muted> : (batches.data ?? []).map((b) => {
+        {batches.isLoading ? <Loading /> : (batches.data ?? []).length === 0 ? (
+          <EmptyState icon="layers" title="No active batches" body="Record a chick purchase to start tracking a batch." actionLabel="Buy chicks" onAction={() => router.push('/forms/chick-purchase')} />
+        ) : (batches.data ?? []).map((b) => {
           const due = b.expected_maturity_date <= today();
           return (
             <Row
