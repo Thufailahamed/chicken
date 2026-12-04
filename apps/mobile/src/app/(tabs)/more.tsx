@@ -33,7 +33,7 @@ export default function More() {
   const nextMode: Record<ThemeMode, ThemeMode> = { system: 'light', light: 'dark', dark: 'system' };
   const modeLabel: Record<ThemeMode, string> = { system: 'System', light: 'Light', dark: 'Dark' };
   return (
-    <Screen title={t('more.title')}>
+    <Screen title={t('more.title')} subtitle="Workspace & Settings">
       {GROUPS.map(([titleKey, rows]) => (
         <Card key={titleKey} title={t(titleKey)}>
           {rows
