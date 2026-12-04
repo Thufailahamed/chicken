@@ -1,6 +1,6 @@
-import { createContext, useContext, useState, type ComponentProps, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
-  ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Animated, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,6 +45,10 @@ export const Icon = ({ name, size = 20, color }: { name: IconName; size?: number
 export function Screen({ children, scroll = true, title, subtitle, right }: { children: ReactNode; scroll?: boolean; title?: string; subtitle?: string; right?: ReactNode }) {
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const opacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }).start();
+  }, [opacity]);
   const header = title ? (
     <View style={[s.pageHeader, { paddingTop: insets.top + 10, backgroundColor: c.bg }]}>
       <View style={{ flex: 1 }}>
@@ -58,13 +62,15 @@ export function Screen({ children, scroll = true, title, subtitle, right }: { ch
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['left', 'right']}>
       {header}
       <SyncBanner />
-      {scroll ? (
-        <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          {children}
-        </ScrollView>
-      ) : (
-        children
-      )}
+      <Animated.View style={{ flex: 1, opacity }}>
+        {scroll ? (
+          <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            {children}
+          </ScrollView>
+        ) : (
+          children
+        )}
+      </Animated.View>
     </SafeAreaView>
   );
 }
@@ -464,6 +470,32 @@ export const Loading = () => {
   const c = useColors();
   return <ActivityIndicator style={{ margin: 32 }} color={c.primary} />;
 };
+
+export function EmptyState({
+  icon = 'inbox',
+  title,
+  body,
+  actionLabel,
+  onAction,
+}: {
+  icon?: IconName;
+  title: string;
+  body?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  const c = useColors();
+  return (
+    <View style={{ alignItems: 'center', paddingVertical: 20, paddingHorizontal: 12, gap: 8 }}>
+      <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: c.sunken, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={icon} size={22} color={c.muted} />
+      </View>
+      <T v="bodyStrong" color={c.text} style={{ textAlign: 'center' }}>{title}</T>
+      {body ? <T v="caption" color={c.muted} style={{ textAlign: 'center', maxWidth: 260 }}>{body}</T> : null}
+      {actionLabel && onAction ? <Button small kind="secondary" title={actionLabel} onPress={onAction} /> : null}
+    </View>
+  );
+}
 
 const s = StyleSheet.create({
   scroll: { padding: 16, gap: 14, paddingBottom: 120 },
