@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { ActionTile, C, Card, HeroCard, IconButton, Loading, Muted, Pill, Row, Screen, T } from '../../components/ui';
-import { useColors } from '../../components/theme';
+import { ActionTile, Card, IconButton, Loading, Muted, Pill, Row, Screen, StatBand } from '../../components/ui';
 import { useApi, useMoneyAccounts } from '../../lib/queries';
 import { lkr } from '../../lib/format';
 import { today } from '../../lib/config';
@@ -18,28 +17,20 @@ const ACTIONS = [
 ] as const;
 
 export default function Money() {
-  const c = useColors();
   const accounts = useMoneyAccounts();
   const ar = useApi<any>(`/v1/reports/receivables?to=${today()}`);
   const ap = useApi<any>(`/v1/reports/payables?to=${today()}`);
   const cheques = useApi<any[]>('/v1/cheques?status=pending');
   const total = (accounts.data ?? []).reduce((s, a) => s + a.balance_cents, 0);
   return (
-    <Screen title="Money" right={<IconButton name="pie-chart" onPress={() => router.push('/reports')} />}>
-      <HeroCard>
-        <T v="body" color={c.heroMuted}>Cash & bank</T>
-        <T v="display" color={c.white} style={{ fontVariant: ['tabular-nums'] }}>{lkr(total)}</T>
-        <View style={[s.split, { borderTopColor: c.heroLine }]}>
-          <View style={{ flex: 1 }}>
-            <T v="caption" color={c.heroMuted}>Buyers owe us</T>
-            <T v="h2" color={c.copper}>{lkr(ar.data?.totalCents)}</T>
-          </View>
-          <View style={{ flex: 1 }}>
-            <T v="caption" color={c.heroMuted}>We owe vendors</T>
-            <T v="h2" color={c.white}>{lkr(ap.data?.totalCents)}</T>
-          </View>
-        </View>
-      </HeroCard>
+    <Screen title="Money" subtitle="Cash, Bank & Ledger" right={<IconButton name="pie-chart" onPress={() => router.push('/reports')} />}>
+      <StatBand
+        items={[
+          { label: 'Cash & Bank', value: lkr(total) },
+          { label: 'Receivables', value: lkr(ar.data?.totalCents), accent: true },
+          { label: 'Payables', value: lkr(ap.data?.totalCents) },
+        ]}
+      />
 
       <View style={s.tiles}>
         {ACTIONS.map(([icon, label, href]) => <ActionTile key={href} icon={icon} label={label} onPress={() => router.push(href as never)} />)}
@@ -71,6 +62,5 @@ export default function Money() {
 }
 
 const s = StyleSheet.create({
-  split: { flexDirection: 'row', gap: 12, borderTopWidth: 1, borderTopColor: C.heroLine, paddingTop: 12 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 16 },
 });
