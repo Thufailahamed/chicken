@@ -10,7 +10,7 @@
       "resizeMode": "contain",
       "backgroundColor": "#F7F6F0"
     },
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
@@ -35,7 +35,7 @@
     ],
     "scheme": "flockora",
     "extra": {
-      "apiUrl": "http://localhost:8799"
+      "apiUrl": "https://farm-api.thufailahamed627.workers.dev"
     },
     "experiments": {
       "typedRoutes": false
