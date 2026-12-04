@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { ActionTile, C, Card, HeroCard, IconButton, Loading, Muted, Pill, Row, Screen, T } from '../../components/ui';
+import { useColors } from '../../components/theme';
 import { useApi, useMoneyAccounts } from '../../lib/queries';
 import { lkr } from '../../lib/format';
 import { today } from '../../lib/config';
@@ -17,6 +18,7 @@ const ACTIONS = [
 ] as const;
 
 export default function Money() {
+  const c = useColors();
   const accounts = useMoneyAccounts();
   const ar = useApi<any>(`/v1/reports/receivables?to=${today()}`);
   const ap = useApi<any>(`/v1/reports/payables?to=${today()}`);
@@ -25,16 +27,16 @@ export default function Money() {
   return (
     <Screen title="Money" right={<IconButton name="pie-chart" onPress={() => router.push('/reports')} />}>
       <HeroCard>
-        <T v="body" color={C.heroMuted}>Cash & bank</T>
-        <T v="display" color={C.white} style={{ fontVariant: ['tabular-nums'] }}>{lkr(total)}</T>
-        <View style={s.split}>
+        <T v="body" color={c.heroMuted}>Cash & bank</T>
+        <T v="display" color={c.white} style={{ fontVariant: ['tabular-nums'] }}>{lkr(total)}</T>
+        <View style={[s.split, { borderTopColor: c.heroLine }]}>
           <View style={{ flex: 1 }}>
-            <T v="caption" color={C.heroMuted}>Buyers owe us</T>
-            <T v="h2" color={C.mint}>{lkr(ar.data?.totalCents)}</T>
+            <T v="caption" color={c.heroMuted}>Buyers owe us</T>
+            <T v="h2" color={c.copper}>{lkr(ar.data?.totalCents)}</T>
           </View>
           <View style={{ flex: 1 }}>
-            <T v="caption" color={C.heroMuted}>We owe vendors</T>
-            <T v="h2" color={C.white}>{lkr(ap.data?.totalCents)}</T>
+            <T v="caption" color={c.heroMuted}>We owe vendors</T>
+            <T v="h2" color={c.white}>{lkr(ap.data?.totalCents)}</T>
           </View>
         </View>
       </HeroCard>
