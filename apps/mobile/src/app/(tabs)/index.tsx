@@ -3,8 +3,9 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlockoraMark } from '../../components/FlockoraLogo';
+import { useColors, useIsDark } from '../../components/theme';
 import {
-  ActionTile, Avatar, BarChart, Button, C, Card, ErrorText, F, HeroCard, IconButton, Loading, Muted, Pill, Row,
+  ActionTile, BarChart, Button, C, Card, ErrorText, F, HeroCard, IconButton, Loading, Muted, Pill, Row,
   Segmented, Stat, StatGrid, T,
 } from '../../components/ui';
 import { useApi, useBatches, useCages, useItems } from '../../lib/queries';
@@ -52,6 +53,8 @@ export default function Today() {
   const notes = useApi<any[]>('/v1/notifications');
   const sync = useSync();
   const session = useAuth((s) => s.session);
+  const c = useColors();
+  const dark = useIsDark();
   const d = q.data;
   const firstName = session?.user.fullName.split(' ')[0] ?? '';
 
@@ -75,15 +78,15 @@ export default function Today() {
 
   return (
     <ScrollView
-      style={{ backgroundColor: C.bg }}
+      style={{ backgroundColor: c.bg }}
       contentContainerStyle={{ padding: 16, paddingTop: insets.top + 12, gap: 18, paddingBottom: 130 }}
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={q.isFetching} onRefresh={() => void q.refetch()} tintColor={C.primary} />}
+      refreshControl={<RefreshControl refreshing={q.isFetching} onRefresh={() => void q.refetch()} tintColor={c.primary} />}
     >
       <View style={s.header}>
-        <FlockoraMark size={40} />
+        <FlockoraMark size={40} variant={dark ? 'dark' : 'light'} />
         <View style={{ flex: 1 }}>
-          <T v="caption" color={C.muted}>Flockora · {greeting()}</T>
+          <T v="caption" color={c.muted}>Flockora · {greeting()}</T>
           <T v="h1" style={{ fontSize: 22 }}>{firstName || session?.orgName}</T>
         </View>
         <IconButton name="refresh-cw" badge={sync.pending + sync.failed > 0} onPress={() => router.push('/sync')} />
@@ -92,20 +95,20 @@ export default function Today() {
 
       <HeroCard>
         <View style={s.heroTop}>
-          <View style={s.livePill}>
-            <View style={s.liveDot} />
-            <T v="caption" color={C.mint} style={{ fontFamily: F.bold }}>{sync.online ? 'Farm open' : 'Offline'}</T>
+          <View style={[s.livePill, { backgroundColor: c.mintSoft }]}>
+            <View style={[s.liveDot, { backgroundColor: sync.online ? c.copper : c.danger }]} />
+            <T v="caption" color={c.mint} style={{ fontFamily: F.bold }}>{sync.online ? 'Farm open' : 'Offline'}</T>
           </View>
-          <T v="caption" color={C.heroMuted} style={{ fontFamily: F.semibold }} numberOfLines={1}>{session?.orgName}</T>
+          <T v="caption" color={c.heroMuted} style={{ fontFamily: F.semibold }} numberOfLines={1}>{session?.orgName}</T>
         </View>
         <View>
-          <T v="body" color={C.heroMuted}>{PERIOD_LABEL[period]}</T>
-          <T v="display" color={C.white} style={{ fontVariant: ['tabular-nums'] }}>{q.isLoading ? '—' : lkr(d?.sales?.totalCents)}</T>
+          <T v="body" color={c.heroMuted}>{PERIOD_LABEL[period]}</T>
+          <T v="display" color={c.white} style={{ fontVariant: ['tabular-nums'] }}>{q.isLoading ? '—' : lkr(d?.sales?.totalCents)}</T>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
             {change !== null && change !== undefined ? (
               <Pill tone="mint" label={`${change >= 0 ? '↗ +' : '↘ '}${formatDecimal(Math.round(change / 100), 0)}%`} />
             ) : null}
-            <T v="caption" color={C.heroMuted}>
+            <T v="caption" color={c.heroMuted}>
               {d ? `${d.sales.count} ${d.sales.count === 1 ? "sale" : "sales"} · avg ${lkr(d.sales.averageCents)}` : " "}
             </T>
           </View>
