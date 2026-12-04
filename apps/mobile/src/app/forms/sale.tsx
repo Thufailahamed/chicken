@@ -6,6 +6,7 @@ import { formatLkr, lineTotalPerKg, lineTotalPerUnit, parseDecimal, uuidv7 } fro
 import {
   Button, C, Card, ErrorText, F, Field, Icon, IconButton, Muted, R, Segmented, Select, Stepper, T, TicketBar, type IconName,
 } from '../../components/ui';
+import { useColors } from '../../components/theme';
 import { useCommand } from '../../lib/useCommand';
 import { useApi, useCages, useItems, useMoneyAccounts, useParties, type Item } from '../../lib/queries';
 import { today } from '../../lib/config';
@@ -57,6 +58,7 @@ const CAT_ICON: Record<Cat, IconName> = { live: 'feather', dressed_chicken: 'sci
  */
 export default function SaleScreen() {
   const insets = useSafeAreaInsets();
+  const c = useColors();
   const params = useLocalSearchParams<{ partyId?: string }>();
   const buyers = useParties('buyer');
   const cages = useCages();
@@ -159,7 +161,7 @@ export default function SaleScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Stack.Screen
         options={{
           title: 'Sell',
@@ -187,15 +189,15 @@ export default function SaleScreen() {
             products.map((p) => {
               const l = lineOf(p.key);
               return (
-                <Pressable key={p.key} onPress={() => tap(p)} style={({ pressed }) => [s.product, l && s.productOn, pressed && { transform: [{ scale: 0.97 }] }]}>
-                  <View style={[s.thumb, { backgroundColor: l ? C.primarySoft : C.sunken }]}>
-                    <Icon name={CAT_ICON[cat]} size={20} color={l ? C.primary : C.muted} />
-                    <T v="h1" color={l ? C.primary : C.text} style={{ marginTop: 4 }}>{p.stock.split(' ')[0]}</T>
+                <Pressable key={p.key} onPress={() => tap(p)} style={({ pressed }) => [s.product, { backgroundColor: c.card }, l && { borderColor: c.primary }, pressed && { transform: [{ scale: 0.97 }] }]}>
+                  <View style={[s.thumb, { backgroundColor: l ? c.primarySoft : c.sunken }]}>
+                    <Icon name={CAT_ICON[cat]} size={20} color={l ? c.primary : c.muted} />
+                    <T v="h1" color={l ? c.primary : c.text} style={{ marginTop: 4 }}>{p.stock.split(' ')[0]}</T>
                     <T v="caption" style={{ fontSize: 11 }}>{p.stock.split(' ').slice(1).join(' ')} left</T>
                     {l ? (
                       <>
-                        <Pressable hitSlop={8} onPress={() => remove(p.key)} style={s.minus}><Icon name="minus" size={14} /></Pressable>
-                        <View style={s.badge}><T v="caption" color={C.white} style={{ fontFamily: F.bold }}>{l.qty || '0'}</T></View>
+                        <Pressable hitSlop={8} onPress={() => remove(p.key)} style={[s.minus, { backgroundColor: c.card }]}><Icon name="minus" size={14} /></Pressable>
+                        <View style={[s.badge, { backgroundColor: c.primary }]}><T v="caption" color={c.white} style={{ fontFamily: F.bold }}>{l.qty || '0'}</T></View>
                       </>
                     ) : null}
                   </View>
