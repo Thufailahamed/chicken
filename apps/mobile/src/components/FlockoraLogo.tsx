@@ -1,6 +1,19 @@
+import { Image, View, type ImageSourcePropType } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { useColors } from './theme';
+import { T } from './ui';
+
+/**
+ * To use your own generated logo image across Startup, Login, and Headers:
+ * 1. Save your image at `apps/mobile/assets/branding/custom-logo.png` (and replace `assets/icon.png` + `assets/splash-icon.png`).
+ * 2. Set `CUSTOM_LOGO = require('../../assets/branding/custom-logo.png')` below.
+ */
+const CUSTOM_LOGO: ImageSourcePropType | null = null;
 
 export function FlockoraMark({ size = 56, variant = 'light' }: { size?: number; variant?: 'light' | 'dark' }) {
+  if (CUSTOM_LOGO) {
+    return <Image source={CUSTOM_LOGO} style={{ width: size, height: size, borderRadius: size * 0.22 }} resizeMode="contain" />;
+  }
   const bg = variant === 'light' ? '#183C32' : '#F7F6F0';
   const mark = variant === 'light' ? '#F7F6F0' : '#183C32';
   return (
@@ -14,5 +27,34 @@ export function FlockoraMark({ size = 56, variant = 'light' }: { size?: number; 
       <Rect x="160" y="356" width="192" height="18" rx="9" fill="#78917D" />
       <Rect x="240" y="308" width="112" height="18" rx="9" fill="#C78B52" />
     </Svg>
+  );
+}
+
+export function FlockoraLockup({
+  size = 56,
+  variant = 'light',
+  showTagline = true,
+  centered = false,
+}: {
+  size?: number;
+  variant?: 'light' | 'dark';
+  showTagline?: boolean;
+  centered?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <View style={{ alignItems: centered ? 'center' : 'flex-start', gap: 10 }}>
+      <FlockoraMark size={size} variant={variant} />
+      <View style={{ alignItems: centered ? 'center' : 'flex-start', gap: 3 }}>
+        <T v="title" color={c.text} style={{ fontSize: 32, lineHeight: 38, letterSpacing: -0.8 }}>
+          Flockora
+        </T>
+        {showTagline ? (
+          <T v="body" color={c.muted} style={{ textAlign: centered ? 'center' : 'left' }}>
+            Your poultry farm. Under control.
+          </T>
+        ) : null}
+      </View>
+    </View>
   );
 }
