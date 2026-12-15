@@ -3,6 +3,7 @@ import type { CommandContext, JournalLineInput } from '../engine/context';
 import { inventoryAccountKey } from '../engine/chart';
 import { invalid, rule } from '../lib/errors';
 import { getItem, getParty } from './common';
+import { recordCommissionInternal } from './commissions';
 import { createSettlement } from './settlements';
 
 /**
@@ -34,6 +35,8 @@ export async function purchaseCreate(ctx: CommandContext, p: CommandInput<'purch
   const batchIds: string[] = [];
   const itemRows: Record<string, unknown>[] = [];
   const after: (() => Promise<void> | void)[] = [];
+  let totalQtyMilli = 0;
+  let primaryCategory = 'other';
 
   for (const [i, l] of p.lines.entries()) {
     const cost = landed[i]!;
@@ -72,6 +75,8 @@ export async function purchaseCreate(ctx: CommandContext, p: CommandInput<'purch
         });
       });
       lines.push({ account: 'live_birds', bu, debit: cost, memo: `Batch ${batchNo}` });
+      totalQtyMilli += l.quantity * 1000;
+      if (i === 0) primaryCategory = 'chicks';
     } else if (l.type === 'inventory') {
       const item = await getItem(ctx, l.itemId);
       itemRows.push({
@@ -82,6 +87,8 @@ export async function purchaseCreate(ctx: CommandContext, p: CommandInput<'purch
         ctx.inventoryMovement({ itemId: item.id, buId: bu, date: p.date, type: 'purchase', qty: l.quantityMilli, cost, sourceType: 'purchase', sourceId: p.id }),
       );
       lines.push({ account: inventoryAccountKey(item.item_class), bu, debit: cost, memo: item.name });
+      totalQtyMilli += l.quantityMilli;
+      if (i === 0) primaryCategory = item.item_class;
     } else {
       const cat = await ctx.mustGet<{ ledger_account_id: string; scope: string; name: string }>(
         'Expense category',
@@ -135,6 +142,20 @@ export async function purchaseCreate(ctx: CommandContext, p: CommandInput<'purch
         { pendingDocs: pending, skipDuplicateCheck: true },
       ),
     );
+  let commission = null;
+  if (p.commission) {
+    commission = await recordCommissionInternal(ctx, {
+      input: p.commission,
+      sourceType: 'purchase',
+      sourceId: p.id,
+      partyId: p.partyId,
+      buId: bu,
+      date: p.date,
+      grossAmountCents: total,
+      defaultQtyMilli: totalQtyMilli || 1000,
+      productCategory: primaryCategory,
+    });
+  }
   ctx.audit('purchase.create', 'purchase', p.id, { refNo, totalCents: total });
-  return { purchaseId: p.id, refNo, totalCents: total, paidCents: paid, outstandingCents: total - paid, batchIds, payments };
+  return { purchaseId: p.id, refNo, totalCents: total, paidCents: paid, outstandingCents: total - paid, batchIds, payments, commission };
 }
