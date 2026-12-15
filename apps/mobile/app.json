@@ -15,7 +15,6 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.flockora.app",
       "adaptiveIcon": {
         "backgroundColor": "#183C32",
         "foregroundImage": "./assets/android-icon-foreground.png",
