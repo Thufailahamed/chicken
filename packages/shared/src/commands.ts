@@ -28,6 +28,23 @@ export const barterInput = z.object({
   expenseCategoryId: id.optional(),
 });
 
+export const commissionInput = z.object({
+  id: id.optional(),
+  agentId: id,
+  ruleId: id.optional().nullable(),
+  calcMethod: z.enum(['fixed_tx', 'fixed_unit', 'percent', 'manual']),
+  rateCents: cents.optional(),
+  rateBp: z.number().int().min(0).max(10000).optional(),
+  quantityMilli: posInt.optional(),
+  commissionCents: posCents.optional(),
+  isOverride: z.boolean().default(false),
+  payer: z.enum(['seller', 'buyer', 'shared', 'third_party']).default('seller'),
+  sellerShareCents: cents.optional(),
+  buyerShareCents: cents.optional(),
+  thirdPartyId: id.optional().nullable(),
+  notes: optText(),
+});
+
 /** Payment embedded in a purchase/sale; allocated in full to that document. */
 export const inlinePayment = z
   .object({
@@ -133,6 +150,7 @@ export const commandSchemas = {
       )
       .min(1),
     payments: z.array(inlinePayment).default([]),
+    commission: commissionInput.optional(),
   }),
 
   // ---------------------------------------------------------------- sales
@@ -172,6 +190,7 @@ export const commandSchemas = {
       )
       .min(1),
     payments: z.array(inlinePayment).default([]),
+    commission: commissionInput.optional(),
   }),
 
   // ---------------------------------------------------------------- settlements
@@ -453,6 +472,7 @@ export const commandSchemas = {
     sourceType: z.enum([
       'purchase', 'sale', 'settlement', 'expense', 'salary', 'money_transfer', 'capital',
       'mortality', 'feed', 'processing', 'stock_operation', 'bird_operation',
+      'commission', 'commission_payment',
     ]),
     sourceId: id,
     date,
@@ -498,6 +518,73 @@ export const commandSchemas = {
     id,
     status: z.enum(['active', 'disabled']).optional(),
     rotateKey: z.boolean().optional(),
+  }),
+
+  // ---------------------------------------------------------------- commissions
+  'commission.agent.create': z.object({
+    id,
+    name: text(120).min(1),
+    phone: optText(30),
+    address: optText(300),
+    notes: optText(),
+    defaultCalcMethod: z.enum(['fixed_tx', 'fixed_unit', 'percent', 'manual']).default('fixed_tx'),
+    defaultRateCents: cents.default(0),
+    defaultRateBp: z.number().int().min(0).max(10000).default(0),
+    defaultPayer: z.enum(['seller', 'buyer', 'shared', 'third_party']).default('seller'),
+  }),
+  'commission.agent.update': z.object({
+    id,
+    name: text(120).min(1).optional(),
+    phone: optText(30),
+    address: optText(300),
+    notes: optText(),
+    defaultCalcMethod: z.enum(['fixed_tx', 'fixed_unit', 'percent', 'manual']).optional(),
+    defaultRateCents: cents.optional(),
+    defaultRateBp: z.number().int().min(0).max(10000).optional(),
+    defaultPayer: z.enum(['seller', 'buyer', 'shared', 'third_party']).optional(),
+    status: z.enum(['active', 'inactive']).optional(),
+  }),
+  'commission.rule.create': z.object({
+    id,
+    agentId: id.optional().nullable(),
+    name: text(100).min(1),
+    transactionType: z.enum(['all', 'sale', 'purchase']).default('all'),
+    productCategory: z.enum(['all', 'live_chicken', 'dressed_chicken', 'egg', 'feed', 'chicks', 'other']).default('all'),
+    calcMethod: z.enum(['fixed_tx', 'fixed_unit', 'percent', 'manual']),
+    rateCents: cents.default(0),
+    rateBp: z.number().int().min(0).max(10000).default(0),
+    defaultPayer: z.enum(['seller', 'buyer', 'shared', 'third_party']).default('seller'),
+    sellerShareBp: z.number().int().min(0).max(10000).default(5000),
+  }),
+  'commission.rule.update': z.object({
+    id,
+    isActive: z.boolean(),
+  }),
+  'commission.record': commissionInput.extend({
+    id,
+    sourceType: z.enum(['sale', 'purchase']),
+    sourceId: id,
+    date,
+  }),
+  'commission.pay': z.object({
+    id,
+    agentId: id,
+    date,
+    method: z.enum(['cash', 'bank']),
+    moneyAccountId: id,
+    amountCents: posCents,
+    reference: optText(80),
+    notes: optText(),
+    allocations: z.array(z.object({ commissionId: id, amountCents: posCents })).default([]),
+  }),
+  'commission.adjust': z.object({
+    id,
+    agentId: id,
+    date,
+    amountCents: z.number().int().refine((n) => n !== 0, 'Adjustment cannot be zero'),
+    payer: z.enum(['seller', 'buyer']).default('seller'),
+    partyId: id.optional().nullable(),
+    notes: text(300).min(2),
   }),
 } as const;
 
@@ -550,4 +637,11 @@ export const commandPermissions: Record<CommandName, Permission | null> = {
   'recurring.update': 'expenses.household',
   'integration.create': 'settings.manage',
   'integration.update': 'settings.manage',
+  'commission.agent.create': 'commissions.manage',
+  'commission.agent.update': 'commissions.manage',
+  'commission.rule.create': 'commissions.manage',
+  'commission.rule.update': 'commissions.manage',
+  'commission.record': 'commissions.manage',
+  'commission.pay': 'commissions.manage',
+  'commission.adjust': 'commissions.manage',
 };
