@@ -4,6 +4,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { uuidv7 } from '@farm/shared';
+import { CommissionPicker, type CommissionInputPayload } from '../../components/CommissionPicker';
 import { Button, ErrorText, Muted, Screen, Segmented } from '../../components/ui';
 import { FMoney, FNumber, FSelect, FText } from '../../components/FormFields';
 import { useCommand } from '../../lib/useCommand';
@@ -21,6 +22,7 @@ export default function ChickPurchase() {
   const vendors = useParties('vendor');
   const accounts = useMoneyAccounts();
   const [pay, setPay] = useState<'credit' | 'cash'>('credit');
+  const [commission, setCommission] = useState<CommissionInputPayload | undefined>(undefined);
   const { control, handleSubmit } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { date: today() } });
   const v = useWatch({ control });
   const total = (() => { try { return Number(v.quantity || 0) * cents(v.unitPrice) + cents(v.charges); } catch { return 0; } })();
@@ -44,6 +46,7 @@ export default function ChickPurchase() {
           <FSelect control={control} name="moneyAccountId" label="Paid from" options={(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name, sub: a.kind }))} />
         </>
       ) : null}
+      <CommissionPicker grossCents={total} qtyMilli={Number(v.quantity || 0) * 1000} isSale={false} onChange={setCommission} />
       {cmd.error ? <ErrorText>{cmd.error}</ErrorText> : null}
       <Button
         title="Save purchase"
@@ -55,6 +58,7 @@ export default function ChickPurchase() {
             id: uuidv7(), partyId: x.partyId, date: x.date, chargesCents: cents(x.charges),
             lines: [{ type: 'chicks', quantity: Number(x.quantity), unitPriceCents: cents(x.unitPrice), batch: { id: uuidv7(), breed: x.breed || null, ageDays: x.ageDays ? Number(x.ageDays) : undefined, expectedGrowthDays: x.growthDays ? Number(x.growthDays) : undefined } }],
             payments: paid > 0 && acc ? [{ id: uuidv7(), method: acc.kind, amountCents: paid, moneyAccountId: acc.id }] : [],
+            commission,
           });
         })}
       />
