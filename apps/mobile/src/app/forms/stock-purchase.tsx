@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Stack } from 'expo-router';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { uuidv7 } from '@farm/shared';
+import { CommissionPicker, type CommissionInputPayload } from '../../components/CommissionPicker';
 import { Button, ErrorText, Screen, Segmented } from '../../components/ui';
 import { FMoney, FSelect, FText } from '../../components/FormFields';
 import { useCommand } from '../../lib/useCommand';
@@ -20,7 +21,11 @@ export default function StockPurchase() {
   const items = useItems();
   const accounts = useMoneyAccounts();
   const [pay, setPay] = useState<'credit' | 'cash'>('credit');
+  const [commission, setCommission] = useState<CommissionInputPayload | undefined>(undefined);
   const { control, handleSubmit } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { date: today() } });
+  const v = useWatch({ control });
+  const qtyMilli = (() => { try { return v.quantity ? milli(v.quantity) : 0; } catch { return 0; } })();
+  const grossCents = (() => { try { return qtyMilli && v.unitPrice ? Math.round((qtyMilli * cents(v.unitPrice)) / 1000) : 0; } catch { return 0; } })();
   const cmd = useCommand('purchase.create', { successMessage: (r) => `${r.refNo} · total ${lkr(r.totalCents)}` });
   return (
     <Screen>
@@ -37,6 +42,7 @@ export default function StockPurchase() {
           <FSelect control={control} name="moneyAccountId" label="Paid from" options={(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))} />
         </>
       ) : null}
+      <CommissionPicker grossCents={grossCents} qtyMilli={qtyMilli} isSale={false} onChange={setCommission} />
       {cmd.error ? <ErrorText>{cmd.error}</ErrorText> : null}
       <Button
         title="Save purchase"
@@ -48,6 +54,7 @@ export default function StockPurchase() {
             id: uuidv7(), partyId: x.partyId, date: x.date,
             lines: [{ type: 'inventory', itemId: x.itemId, quantityMilli: milli(x.quantity), unitPriceCents: cents(x.unitPrice) }],
             payments: paid > 0 && acc ? [{ id: uuidv7(), method: acc.kind, amountCents: paid, moneyAccountId: acc.id }] : [],
+            commission,
           });
         })}
       />
