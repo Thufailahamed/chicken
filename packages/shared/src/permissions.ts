@@ -27,6 +27,8 @@ export const PERMISSIONS = [
   'settings.manage',
   'users.manage',
   'audit.read',
+  'commissions.read',
+  'commissions.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -40,7 +42,7 @@ export const DEFAULT_ROLES: Record<'owner' | 'manager' | 'staff' | 'accountant',
       'parties.read', 'parties.write', 'purchases.create', 'sales.create', 'settlements.create',
       'poultry.read', 'poultry.write', 'cages.manage', 'mortality.record', 'feed.record',
       'processing.record', 'pricing.manage', 'inventory.read', 'inventory.write', 'expenses.farm',
-      'money.read', 'reports.farm',
+      'money.read', 'reports.farm', 'commissions.read',
     ],
   },
   staff: {
@@ -53,6 +55,7 @@ export const DEFAULT_ROLES: Record<'owner' | 'manager' | 'staff' | 'accountant',
       'parties.read', 'settlements.create', 'cheques.manage', 'money.read', 'money.manage',
       'expenses.farm', 'expenses.household', 'workers.manage', 'inventory.read', 'poultry.read',
       'reports.farm', 'reports.financial', 'reports.household', 'audit.read',
+      'commissions.read', 'commissions.manage',
     ],
   },
 };
