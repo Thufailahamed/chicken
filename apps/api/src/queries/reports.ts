@@ -438,3 +438,99 @@ export function toCsv(rows: Record<string, unknown>[]): string {
   };
   return [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n');
 }
+
+export async function commissionsReport(db: Db, org: string, from: string, to: string) {
+  const byAgent = await all<{
+    agent_id: string;
+    agent_name: string;
+    tx_count: number;
+    earned_cents: number;
+    paid_in_range_cents: number;
+    total_outstanding_cents: number;
+  }>(
+    db,
+    `SELECT a.id AS agent_id, a.name AS agent_name,
+            COALESCE((SELECT COUNT(*) FROM transaction_commissions tc
+              WHERE tc.agent_id = a.id AND tc.transaction_date BETWEEN ?2 AND ?3 AND NOT ${rev('commission', 'tc.id')}), 0) AS tx_count,
+            COALESCE((SELECT SUM(tc.commission_cents) FROM transaction_commissions tc
+              WHERE tc.agent_id = a.id AND tc.transaction_date BETWEEN ?2 AND ?3 AND NOT ${rev('commission', 'tc.id')}), 0) AS earned_cents,
+            COALESCE((SELECT SUM(cp.amount_cents) FROM commission_payments cp
+              WHERE cp.agent_id = a.id AND cp.payment_date BETWEEN ?2 AND ?3 AND NOT ${rev('commission_payment', 'cp.id')}), 0) AS paid_in_range_cents,
+            COALESCE((SELECT SUM(tc.commission_cents) FROM transaction_commissions tc
+              WHERE tc.agent_id = a.id AND NOT ${rev('commission', 'tc.id')}), 0)
+            - COALESCE((SELECT SUM(cp.amount_cents) FROM commission_payments cp
+              WHERE cp.agent_id = a.id AND NOT ${rev('commission_payment', 'cp.id')}), 0) AS total_outstanding_cents
+       FROM commission_agents a
+      WHERE a.org_id = ?1
+      ORDER BY earned_cents DESC, a.name`,
+    org,
+    from,
+    to,
+  );
+
+  const byCategory = await all<{ product_category: string; tx_count: number; commission_cents: number; seller_expense_cents: number }>(
+    db,
+    `SELECT tc.product_category, COUNT(*) AS tx_count, SUM(tc.commission_cents) AS commission_cents,
+            SUM(CASE WHEN tc.source_type = 'sale' THEN tc.seller_share_cents WHEN tc.source_type = 'purchase' THEN tc.buyer_share_cents ELSE tc.commission_cents END) AS seller_expense_cents
+       FROM transaction_commissions tc
+      WHERE tc.org_id = ? AND tc.transaction_date BETWEEN ? AND ? AND NOT ${rev('commission', 'tc.id')}
+      GROUP BY tc.product_category
+      ORDER BY commission_cents DESC`,
+    org,
+    from,
+    to,
+  );
+
+  const byParty = await all<{ party_id: string | null; party_name: string; source_type: string; commission_cents: number; seller_share_cents: number; buyer_share_cents: number }>(
+    db,
+    `SELECT tc.party_id, COALESCE(p.name, 'Unassigned') AS party_name, tc.source_type,
+            SUM(tc.commission_cents) AS commission_cents,
+            SUM(tc.seller_share_cents) AS seller_share_cents,
+            SUM(tc.buyer_share_cents) AS buyer_share_cents
+       FROM transaction_commissions tc LEFT JOIN parties p ON p.id = tc.party_id
+      WHERE tc.org_id = ? AND tc.transaction_date BETWEEN ? AND ? AND NOT ${rev('commission', 'tc.id')}
+      GROUP BY tc.party_id, tc.source_type
+      ORDER BY commission_cents DESC`,
+    org,
+    from,
+    to,
+  );
+
+  const salesRow = await first<{ gross_sales_cents: number | null }>(
+    db,
+    `SELECT SUM(total_cents) AS gross_sales_cents FROM sales s
+      WHERE org_id = ? AND sale_date BETWEEN ? AND ? AND NOT ${rev('sale', 's.id')}`,
+    org,
+    from,
+    to,
+  );
+  const saleComRow = await first<{ total_sale_com_cents: number | null; seller_paid_sale_com_cents: number | null }>(
+    db,
+    `SELECT SUM(tc.commission_cents) AS total_sale_com_cents, SUM(tc.seller_share_cents) AS seller_paid_sale_com_cents
+       FROM transaction_commissions tc
+      WHERE tc.org_id = ? AND tc.source_type = 'sale' AND tc.transaction_date BETWEEN ? AND ? AND NOT ${rev('commission', 'tc.id')}`,
+    org,
+    from,
+    to,
+  );
+
+  const grossSalesCents = salesRow?.gross_sales_cents ?? 0;
+  const totalSaleCommissionCents = saleComRow?.total_sale_com_cents ?? 0;
+  const sellerPaidCommissionCents = saleComRow?.seller_paid_sale_com_cents ?? 0;
+  const netRevenueCents = grossSalesCents - sellerPaidCommissionCents;
+  const commissionPctOfSalesBp = grossSalesCents > 0 ? Math.round((totalSaleCommissionCents * 10000) / grossSalesCents) : 0;
+
+  return {
+    period: { from, to },
+    totalEarnedCents: byAgent.reduce((s, r) => s + r.earned_cents, 0),
+    totalPaidCents: byAgent.reduce((s, r) => s + r.paid_in_range_cents, 0),
+    totalOutstandingCents: byAgent.reduce((s, r) => s + r.total_outstanding_cents, 0),
+    grossSalesCents,
+    sellerPaidCommissionCents,
+    netRevenueCents,
+    commissionPctOfSalesBp,
+    rows: byAgent,
+    byCategory,
+    byParty,
+  };
+}
