@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatLkr, lineTotalPerKg, lineTotalPerUnit, parseDecimal, uuidv7 } from '@farm/shared';
+import { CommissionPicker, type CommissionInputPayload } from '../../components/CommissionPicker';
 import {
   Button, C, Card, ErrorText, F, Field, Icon, IconButton, Muted, R, Segmented, Select, Stepper, T, TicketBar, type IconName,
 } from '../../components/ui';
@@ -76,6 +77,7 @@ export default function SaleScreen() {
   const [accountId, setAccountId] = useState<string | undefined>();
   const [localError, setLocalError] = useState<string | null>(null);
   const [lastSaleId, setLastSaleId] = useState<string | null>(null);
+  const [commission, setCommission] = useState<CommissionInputPayload | undefined>(undefined);
   const cmd = useCommand('sale.create', { stay: true, successMessage: (r) => `${r.refNo} · ${lkr(r.totalCents)}${r.outstandingCents ? ` · balance ${lkr(r.outstandingCents)}` : ' · paid'}` });
 
   const rate = (product: string) => prices.data?.find((p) => p.product_type === product);
@@ -151,12 +153,14 @@ export default function SaleScreen() {
           : { type: 'inventory' as const, itemId: l.itemId!, quantityMilli: milli(l.qty), weightG: l.weightKg ? milli(l.weightKg) : undefined, priceBasis: basis, unitPriceCents: cents(l.price) },
       ),
       payments: amountPaid > 0 && acc ? [{ id: uuidv7(), method: acc.kind, amountCents: amountPaid, moneyAccountId: acc.id }] : [],
+      commission,
     });
     if (ok) {
       setLastSaleId(id);
       setLines([]);
       setPaid('');
       setDiscount('');
+      setCommission(undefined);
     }
   }
 
@@ -251,6 +255,12 @@ export default function SaleScreen() {
           <Field label="Discount (optional)" keyboardType="decimal-pad" placeholder="0.00" value={discount} onChangeText={setDiscount} />
           <Muted>Cheques or goods instead of money: sell on credit, then record a collection.</Muted>
         </Card>
+        <CommissionPicker
+          grossCents={total}
+          qtyMilli={lines.reduce((s, l) => s + safe(() => (l.weightKg ? milli(l.weightKg) : l.kind === 'live' ? Number(l.qty || 0) * 1000 : milli(l.qty))), 0)}
+          isSale
+          onChange={setCommission}
+        />
         {localError || cmd.error ? <ErrorText>{localError ?? cmd.error}</ErrorText> : null}
         {lastSaleId ? <Button kind="secondary" icon="share" title="Share last invoice (PDF)" onPress={() => sharePdfFromApi(`/v1/sales/${lastSaleId}/invoice.html`)} /> : null}
       </ScrollView>
