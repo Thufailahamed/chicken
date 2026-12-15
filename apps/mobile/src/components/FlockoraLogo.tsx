@@ -8,11 +8,15 @@ import { T } from './ui';
  * 1. Save your image at `apps/mobile/assets/branding/custom-logo.png` (and replace `assets/icon.png` + `assets/splash-icon.png`).
  * 2. Set `CUSTOM_LOGO = require('../../assets/branding/custom-logo.png')` below.
  */
-const CUSTOM_LOGO: ImageSourcePropType | null = null;
+const CUSTOM_LOGO: ImageSourcePropType | null = require('../../assets/branding/custom-logo.png');
 
 export function FlockoraMark({ size = 56, variant = 'light' }: { size?: number; variant?: 'light' | 'dark' }) {
   if (CUSTOM_LOGO) {
-    return <Image source={CUSTOM_LOGO} style={{ width: size, height: size, borderRadius: size * 0.22 }} resizeMode="contain" />;
+    return (
+      <View style={{ width: size, height: size, borderRadius: size * 0.22, overflow: 'hidden', backgroundColor: '#0E321E' }}>
+        <Image source={CUSTOM_LOGO} style={{ width: size, height: size }} resizeMode="cover" />
+      </View>
+    );
   }
   const bg = variant === 'light' ? '#183C32' : '#F7F6F0';
   const mark = variant === 'light' ? '#F7F6F0' : '#183C32';
