@@ -291,7 +291,7 @@ export const reversibleTransactions = (db: Db, org: string, from: string, to: st
                 ELSE (SELECT SUM(debit_cents) FROM journal_lines WHERE entry_id = e.id) END AS amount_cents
          FROM journal_entries e
         WHERE e.org_id = ?1 AND e.reversal_of_id IS NULL
-          AND e.source_type IN ('purchase','sale','settlement','expense','salary','money_transfer','capital','mortality','feed','processing','stock_operation')
+          AND e.source_type IN ('purchase','sale','settlement','expense','salary','money_transfer','capital','mortality','feed','processing','stock_operation','commission','commission_payment')
        UNION ALL
        SELECT 'bird_operation', b.id, b.operation_date, b.ref_no,
               CASE b.operation_type WHEN 'allocation' THEN 'Housed ' WHEN 'transfer' THEN 'Moved ' ELSE 'Adjusted ' END
@@ -333,4 +333,126 @@ export const smsLogs = (db: Db, org: string, partyId?: string) =>
     org,
     partyId ?? null,
     partyId ?? null,
+  );
+
+export const commissionAgents = (db: Db, org: string, q?: string) =>
+  all(
+    db,
+    `SELECT a.*,
+            COALESCE((SELECT SUM(tc.commission_cents) FROM transaction_commissions tc
+              WHERE tc.agent_id = a.id AND ${NOT_REVERSED('commission', 'tc.id')}), 0) AS earned_cents,
+            COALESCE((SELECT SUM(cp.amount_cents) FROM commission_payments cp
+              WHERE cp.agent_id = a.id AND ${NOT_REVERSED('commission_payment', 'cp.id')}), 0) AS paid_cents,
+            COALESCE((SELECT SUM(tc.commission_cents) FROM transaction_commissions tc
+              WHERE tc.agent_id = a.id AND ${NOT_REVERSED('commission', 'tc.id')}), 0)
+            - COALESCE((SELECT SUM(cp.amount_cents) FROM commission_payments cp
+              WHERE cp.agent_id = a.id AND ${NOT_REVERSED('commission_payment', 'cp.id')}), 0) AS outstanding_cents,
+            (SELECT COUNT(*) FROM transaction_commissions tc
+              WHERE tc.agent_id = a.id AND ${NOT_REVERSED('commission', 'tc.id')}) AS tx_count
+       FROM commission_agents a
+      WHERE a.org_id = ? AND (? IS NULL OR a.name LIKE '%' || ? || '%' OR a.phone LIKE '%' || ? || '%')
+      ORDER BY a.status, a.name`,
+    org,
+    q ?? null,
+    q ?? null,
+    q ?? null,
+  );
+
+export async function commissionAgentDetail(db: Db, org: string, id: string) {
+  const agent = await first<any>(db, 'SELECT * FROM commission_agents WHERE id = ? AND org_id = ?', id, org);
+  if (!agent) return null;
+  const transactions = await all<any>(
+    db,
+    `SELECT tc.*, p.name AS party_name,
+            COALESCE((SELECT SUM(al.amount_cents) FROM commission_payment_allocations al
+               JOIN commission_payments cp ON cp.id = al.payment_id
+              WHERE al.commission_id = tc.id AND ${NOT_REVERSED('commission_payment', 'cp.id')}), 0) AS paid_cents,
+            ${NOT_REVERSED('commission', 'tc.id')} AS is_active
+       FROM transaction_commissions tc LEFT JOIN parties p ON p.id = tc.party_id
+      WHERE tc.org_id = ? AND tc.agent_id = ?
+      ORDER BY tc.transaction_date DESC, tc.created_at DESC`,
+    org,
+    id,
+  );
+  const payments = await all<any>(
+    db,
+    `SELECT cp.*, m.name AS account_name, ${NOT_REVERSED('commission_payment', 'cp.id')} AS is_active
+       FROM commission_payments cp JOIN money_accounts m ON m.id = cp.money_account_id
+      WHERE cp.org_id = ? AND cp.agent_id = ?
+      ORDER BY cp.payment_date DESC, cp.created_at DESC`,
+    org,
+    id,
+  );
+  const earnedCents = transactions.filter((t) => t.is_active).reduce((s, t) => s + t.commission_cents, 0);
+  const paidCents = payments.filter((p) => p.is_active).reduce((s, p) => s + p.amount_cents, 0);
+
+  const ledgerRaw = [
+    ...transactions
+      .filter((t) => t.is_active)
+      .map((t) => ({
+        id: t.id,
+        date: t.transaction_date,
+        createdAt: t.created_at,
+        kind: t.source_type,
+        refNo: t.ref_no,
+        description: `${t.source_type} · ${t.party_name ?? 'Adjustment'} (${t.payer})`,
+        creditCents: t.commission_cents > 0 ? t.commission_cents : 0,
+        debitCents: t.commission_cents < 0 ? -t.commission_cents : 0,
+      })),
+    ...payments
+      .filter((p) => p.is_active)
+      .map((p) => ({
+        id: p.id,
+        date: p.payment_date,
+        createdAt: p.created_at,
+        kind: 'payment',
+        refNo: p.ref_no,
+        description: `Payout (${p.method}) · ${p.account_name}`,
+        creditCents: 0,
+        debitCents: p.amount_cents,
+      })),
+  ].sort((a, b) => (a.date === b.date ? a.createdAt.localeCompare(b.createdAt) : a.date.localeCompare(b.date)));
+
+  let bal = 0;
+  const ledger = ledgerRaw.map((r) => {
+    bal += r.creditCents - r.debitCents;
+    return { ...r, balanceCents: bal };
+  });
+
+  return {
+    agent,
+    earnedCents,
+    paidCents,
+    outstandingCents: earnedCents - paidCents,
+    transactions,
+    payments,
+    ledger,
+  };
+}
+
+export const commissionRules = (db: Db, org: string, agentId?: string) =>
+  all(
+    db,
+    `SELECT r.*, a.name AS agent_name
+       FROM commission_rules r LEFT JOIN commission_agents a ON a.id = r.agent_id
+      WHERE r.org_id = ? AND (? IS NULL OR r.agent_id = ? OR r.agent_id IS NULL)
+      ORDER BY r.is_active DESC, r.name`,
+    org,
+    agentId ?? null,
+    agentId ?? null,
+  );
+
+export const openCommissions = (db: Db, org: string, agentId: string) =>
+  all(
+    db,
+    `SELECT * FROM (
+       SELECT tc.id, tc.ref_no, tc.transaction_date, tc.source_type, tc.product_category, tc.commission_cents,
+              tc.commission_cents - COALESCE((SELECT SUM(al.amount_cents) FROM commission_payment_allocations al
+                JOIN commission_payments cp ON cp.id = al.payment_id
+               WHERE al.commission_id = tc.id AND ${NOT_REVERSED('commission_payment', 'cp.id')}), 0) AS outstanding_cents
+         FROM transaction_commissions tc
+        WHERE tc.org_id = ? AND tc.agent_id = ? AND tc.commission_cents > 0 AND ${NOT_REVERSED('commission', 'tc.id')}
+     ) WHERE outstanding_cents > 0 ORDER BY transaction_date`,
+    org,
+    agentId,
   );
