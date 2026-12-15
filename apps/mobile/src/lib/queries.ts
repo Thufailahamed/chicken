@@ -68,6 +68,22 @@ export interface MoneyAccount { id: string; kind: 'cash' | 'bank'; name: string;
 export interface Category { id: string; name: string; scope: 'farm' | 'household' | 'shared' }
 export interface BusinessUnit { id: string; kind: string; name: string }
 export interface OpenDoc { id: string; ref_no: string; doc_date: string; total_cents: number; outstanding_cents: number }
+export interface CommissionAgent {
+  id: string;
+  name: string;
+  phone: string | null;
+  address: string | null;
+  notes: string | null;
+  default_calc_method: 'fixed_tx' | 'fixed_unit' | 'percent' | 'manual';
+  default_rate_cents: number;
+  default_rate_bp: number;
+  default_payer: 'seller' | 'buyer' | 'shared' | 'third_party';
+  status: 'active' | 'inactive';
+  earned_cents: number;
+  paid_cents: number;
+  outstanding_cents: number;
+  tx_count: number;
+}
 
 export const useParties = (role?: 'vendor' | 'buyer') => useApi<Party[]>(`/v1/parties${role ? `?role=${role}` : ''}`);
 export const useCages = () => useApi<Cage[]>('/v1/cages');
@@ -76,3 +92,4 @@ export const useItems = () => useApi<Item[]>('/v1/inventory/items');
 export const useMoneyAccounts = () => useApi<MoneyAccount[]>('/v1/money-accounts');
 export const useCategories = () => useApi<Category[]>('/v1/expense-categories');
 export const useBusinessUnits = () => useApi<BusinessUnit[]>('/v1/business-units');
+export const useCommissionAgents = (q?: string) => useApi<CommissionAgent[]>(`/v1/commission-agents${q ? `?q=${encodeURIComponent(q)}` : ''}`);
