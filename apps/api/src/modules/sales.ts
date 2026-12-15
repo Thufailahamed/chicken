@@ -3,6 +3,7 @@ import type { CommandContext, JournalLineInput } from '../engine/context';
 import { inventoryAccountKey, salesAccountKey } from '../engine/chart';
 import { invalid, rule } from '../lib/errors';
 import { getBatch, getCage, getItem, getParty } from './common';
+import { recordCommissionInternal } from './commissions';
 import { createSettlement } from './settlements';
 
 /**
@@ -19,6 +20,8 @@ export async function saleCreate(ctx: CommandContext, s: CommandInput<'sale.crea
   const itemRows: Record<string, unknown>[] = [];
   let subtotal = 0;
   let totalCost = 0;
+  let totalQtyMilli = 0;
+  let primaryCategory = 'other';
 
   for (const [i, l] of s.lines.entries()) {
     if (l.dailyPriceId)
@@ -46,6 +49,8 @@ export async function saleCreate(ctx: CommandContext, s: CommandInput<'sale.crea
       });
       subtotal += amount;
       totalCost += cost;
+      totalQtyMilli += l.weightG ?? l.headCount * 1000;
+      if (i === 0) primaryCategory = 'live_chicken';
     } else {
       const item = await getItem(ctx, l.itemId);
       const weight = l.weightG ?? (item.unit === 'kg' ? l.quantityMilli : undefined);
@@ -63,6 +68,8 @@ export async function saleCreate(ctx: CommandContext, s: CommandInput<'sale.crea
       });
       subtotal += amount;
       totalCost += cost;
+      totalQtyMilli += weight ?? l.quantityMilli;
+      if (i === 0) primaryCategory = item.item_class;
     }
   }
 
@@ -110,6 +117,20 @@ export async function saleCreate(ctx: CommandContext, s: CommandInput<'sale.crea
         { pendingDocs: pending, skipDuplicateCheck: true },
       ),
     );
+  let commission = null;
+  if (s.commission) {
+    commission = await recordCommissionInternal(ctx, {
+      input: s.commission,
+      sourceType: 'sale',
+      sourceId: s.id,
+      partyId: s.partyId,
+      buId: bu,
+      date: s.date,
+      grossAmountCents: total,
+      defaultQtyMilli: totalQtyMilli || 1000,
+      productCategory: primaryCategory,
+    });
+  }
   ctx.audit('sale.create', 'sale', s.id, { refNo, totalCents: total });
-  return { saleId: s.id, refNo, totalCents: total, costCents: totalCost, paidCents: paid, outstandingCents: total - paid, payments };
+  return { saleId: s.id, refNo, totalCents: total, costCents: totalCost, paidCents: paid, outstandingCents: total - paid, payments, commission };
 }
