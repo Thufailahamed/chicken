@@ -243,7 +243,7 @@ export const ActionTile = ({ icon, label, onPress }: { icon: IconName; label: st
       <View style={[s.tileIcon, { backgroundColor: c.card, borderWidth: 1, borderColor: c.line }]}>
         <Icon name={icon} size={22} color={c.primary} />
       </View>
-      <T v="caption" color={c.text} style={{ fontFamily: F.semibold, textAlign: 'center' }} numberOfLines={2}>{label}</T>
+      <T v="caption" color={c.text} style={{ fontFamily: F.semibold, textAlign: 'center', fontSize: 11.5, lineHeight: 15 }}>{label}</T>
     </Pressable>
   );
 };
