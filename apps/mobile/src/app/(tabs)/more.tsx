@@ -8,6 +8,7 @@ import { useLang, useT, type I18nKey } from '../../lib/i18n';
 const GROUPS: [I18nKey, [IconName, I18nKey, I18nKey, string, string?][]][] = [
   ['more.business', [
     ['users', 'more.parties', 'more.partiesSub', '/parties', 'parties.read'],
+    ['briefcase', 'more.commissions', 'more.commissionsSub', '/commissions', 'commissions.read'],
     ['package', 'more.inventory', 'more.inventorySub', '/inventory', 'inventory.read'],
     ['user-check', 'more.workers', 'more.workersSub', '/workers', 'workers.manage'],
   ]],
