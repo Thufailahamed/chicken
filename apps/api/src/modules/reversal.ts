@@ -15,6 +15,8 @@ const SOURCE_TABLE: Record<string, string | null> = {
   processing: 'processing_sessions',
   stock_operation: 'stock_operations',
   bird_operation: 'bird_operations',
+  commission: 'transaction_commissions',
+  commission_payment: 'commission_payments',
 };
 
 const DOCUMENT_TYPES = new Set(['purchase', 'sale', 'salary', 'expense']);
@@ -60,6 +62,28 @@ export async function reverseSource(
       for (const l of live)
         await reverseSource(ctx, { sourceType: 'settlement', sourceId: l.settlement_id, date: r.date, reason: `Cascade: ${r.reason}` });
     }
+  }
+
+  // ---- commissions: block if allocated to an active commission payment; cascade when reversing a sale/purchase
+  if (r.sourceType === 'commission') {
+    const livePay = await ctx.first(
+      `SELECT a.payment_id FROM commission_payment_allocations a
+         JOIN commission_payments p ON p.id = a.payment_id
+        WHERE a.commission_id = ?
+          AND NOT EXISTS (SELECT 1 FROM reversals x WHERE x.source_type = 'commission_payment' AND x.source_id = p.id)`,
+      r.sourceId,
+    );
+    if (livePay) throw rule('DOCUMENT_HAS_SETTLEMENTS', 'Commission payments are allocated to this commission. Reverse the payment first.');
+  }
+  if (r.sourceType === 'sale' || r.sourceType === 'purchase') {
+    const com = await ctx.first<{ id: string }>(
+      `SELECT id FROM transaction_commissions WHERE source_type = ? AND source_id = ? AND org_id = ?
+        AND NOT EXISTS (SELECT 1 FROM reversals x WHERE x.source_type = 'commission' AND x.source_id = transaction_commissions.id)`,
+      r.sourceType,
+      r.sourceId,
+      ctx.orgId,
+    );
+    if (com) await reverseSource(ctx, { sourceType: 'commission', sourceId: com.id, date: r.date, reason: `Cascade: ${r.reason}` });
   }
 
   // ---- cheque settlements: cancel the cheque unless it already cleared
