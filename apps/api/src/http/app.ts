@@ -339,6 +339,14 @@ app.post('/v1/sms/send', async (c) => {
   return c.json({ ok: true, result: { id, status, error, providerConfigured: true } }, 201);
 });
 app.get('/v1/analytics/predictions', async (c) => ok(c, await predictiveAnalytics(db(c), need(c, 'poultry.read', 'reports.farm'), colomboToday())));
+app.get('/v1/commission-agents', async (c) => ok(c, await L.commissionAgents(db(c), need(c, 'commissions.read', 'sales.create', 'purchases.create'), c.req.query('q'))));
+app.get('/v1/commission-agents/:id', async (c) => ok(c, await L.commissionAgentDetail(db(c), need(c, 'commissions.read'), c.req.param('id'))));
+app.get('/v1/commission-rules', async (c) => ok(c, await L.commissionRules(db(c), need(c, 'commissions.read', 'sales.create', 'purchases.create'), c.req.query('agentId'))));
+app.get('/v1/open-commissions', async (c) => {
+  const agentId = c.req.query('agentId');
+  if (!agentId) throw new AppError('VALIDATION_FAILED', 'agentId is required', 422);
+  return ok(c, await L.openCommissions(db(c), need(c, 'commissions.manage', 'commissions.read'), agentId));
+});
 app.get('/v1/notifications', async (c) => ok(c, await L.notifications(db(c), c.get('actor').orgId)));
 app.post('/v1/notifications/:id/read', async (c) => {
   await db(c)
@@ -405,6 +413,7 @@ const REPORTS: Record<string, { perm: Permission[]; run: (c: C, org: string) => 
   household: { perm: ['reports.household'], run: (c, o) => R.householdReport(db(c), o, range(c).from, range(c).to) },
   salaries: { perm: ['reports.financial', 'reports.household'], run: (c, o) => R.salaryReport(db(c), o, range(c).from, range(c).to) },
   combined: { perm: ['reports.financial'], run: (c, o) => R.combinedPosition(db(c), o, range(c).from, range(c).to) },
+  commissions: { perm: ['commissions.read', 'reports.financial'], run: (c, o) => R.commissionsReport(db(c), o, range(c).from, range(c).to) },
 };
 app.get('/v1/reports/:name', async (c) => {
   const def = REPORTS[c.req.param('name')];
