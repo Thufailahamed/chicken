@@ -9,6 +9,7 @@ export const SYSTEM_ACCOUNTS: { key: string; code: string; name: string; type: '
   { key: 'live_birds', code: '1400', name: 'Live birds (at purchase cost)', type: 'asset' },
   { key: 'accounts_payable', code: '2000', name: 'Accounts payable (vendors)', type: 'liability' },
   { key: 'salaries_payable', code: '2100', name: 'Salaries payable', type: 'liability' },
+  { key: 'commission_payable', code: '2120', name: 'Commission payable (agents)', type: 'liability' },
   { key: 'cheques_issued', code: '2150', name: 'Issued cheques (uncleared)', type: 'liability' },
   { key: 'owner_capital', code: '3000', name: 'Owner capital', type: 'equity' },
   { key: 'owner_drawings', code: '3100', name: 'Owner drawings', type: 'equity' },
@@ -27,6 +28,7 @@ export const SYSTEM_ACCOUNTS: { key: string; code: string; name: string; type: '
   { key: 'supplies_consumed', code: '5120', name: 'Farm supplies consumed', type: 'expense' },
   { key: 'inventory_loss', code: '5130', name: 'Stock adjustment losses', type: 'expense' },
   { key: 'salaries_expense', code: '5200', name: 'Salaries & wages', type: 'expense' },
+  { key: 'commission_expense', code: '5250', name: 'Commission expense', type: 'expense' },
   { key: 'household_consumption', code: '6100', name: 'Household use of farm goods', type: 'expense' },
 ];
 
