@@ -2,7 +2,7 @@ import { Stack, router } from 'expo-router';
 import { Card, Row, Screen, type IconName } from '../components/ui';
 
 const GROUPS: [string, [string, string][]][] = [
-  ['Financial', [['profit-loss', 'Profit & loss (accrual)'], ['cash-flow', 'Cash flow (actual money)'], ['balance-sheet', 'Balance sheet'], ['trial-balance', 'Trial balance'], ['receivables', 'Buyer receivables'], ['payables', 'Vendor payables'], ['settlements', 'Payments & collections'], ['barter', 'Barter transactions'], ['combined', 'Farm + home combined']]],
+  ['Financial', [['profit-loss', 'Profit & loss (accrual)'], ['cash-flow', 'Cash flow (actual money)'], ['balance-sheet', 'Balance sheet'], ['trial-balance', 'Trial balance'], ['receivables', 'Buyer receivables'], ['payables', 'Vendor payables'], ['settlements', 'Payments & collections'], ['barter', 'Barter transactions'], ['commissions', 'Commissions & brokers'], ['combined', 'Farm + home combined']]],
   ['Farm', [['batch-performance', 'Batch performance'], ['cage-occupancy', 'Cage occupancy'], ['mortality', 'Mortality'], ['feed', 'Feed consumption'], ['processing', 'Processing & yield'], ['sales', 'Sales'], ['purchases', 'Purchases']]],
   ['Inventory', [['inventory-valuation', 'Inventory valuation'], ['stock-movements', 'Stock movements']]],
   ['Household', [['household', 'Household expenses by category'], ['salaries', 'Salaries by cost centre']]],
