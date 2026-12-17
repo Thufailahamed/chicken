@@ -34,16 +34,19 @@ export async function party(db: Db, org: string, id: string) {
   return { ...p, roles: roles.map((r) => r.role) };
 }
 
-/** Party ledger (AR + AP sub-ledger) with running balance. Positive = party owes us. */
+/** Party ledger (AR + AP sub-ledger) with running balance and separate AR/AP totals. */
 export async function partyLedger(db: Db, org: string, partyId: string, from = '0000-01-01', to = '9999-12-31') {
-  const opening = await first<{ b: number | null }>(
+  const opening = await first<{ b: number | null; ar: number | null; ap: number | null }>(
     db,
-    `SELECT SUM(l.debit_cents - l.credit_cents) AS b FROM journal_lines l
+    `SELECT SUM(l.debit_cents - l.credit_cents) AS b,
+            SUM(CASE WHEN a.system_key = 'accounts_receivable' THEN l.debit_cents - l.credit_cents ELSE 0 END) AS ar,
+            SUM(CASE WHEN a.system_key = 'accounts_payable' THEN l.credit_cents - l.debit_cents ELSE 0 END) AS ap
+       FROM journal_lines l
        JOIN journal_entries e ON e.id = l.entry_id JOIN accounts a ON a.id = l.account_id
       WHERE l.party_id = ? AND l.org_id = ? AND a.system_key IN ('accounts_receivable','accounts_payable') AND e.entry_date < ?`,
     partyId, org, from,
   );
-  const rows = await all<{ debit_cents: number; credit_cents: number }>(
+  const rows = await all<{ debit_cents: number; credit_cents: number; ledger: string }>(
     db,
     `SELECT e.entry_date, e.ref_no AS journal_ref, e.memo, e.source_type, e.source_id, a.system_key AS ledger,
             l.debit_cents, l.credit_cents
@@ -54,7 +57,22 @@ export async function partyLedger(db: Db, org: string, partyId: string, from = '
     partyId, org, from, to,
   );
   let run = opening?.b ?? 0;
-  return { openingCents: opening?.b ?? 0, rows: rows.map((r) => ({ ...r, balance_cents: (run += r.debit_cents - r.credit_cents) })), closingCents: run };
+  let ar = opening?.ar ?? 0;
+  let ap = opening?.ap ?? 0;
+  const mapped = rows.map((r) => {
+    if (r.ledger === 'accounts_receivable') ar += r.debit_cents - r.credit_cents;
+    else if (r.ledger === 'accounts_payable') ap += r.credit_cents - r.debit_cents;
+    return { ...r, balance_cents: (run += r.debit_cents - r.credit_cents) };
+  });
+  return {
+    openingCents: opening?.b ?? 0,
+    openingReceivableCents: opening?.ar ?? 0,
+    openingPayableCents: opening?.ap ?? 0,
+    rows: mapped,
+    closingCents: run,
+    receivableCents: ar,
+    payableCents: ap,
+  };
 }
 
 /** Documents with an outstanding balance (for allocating payments). */

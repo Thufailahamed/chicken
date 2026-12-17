@@ -18,7 +18,7 @@ import { WebhookSmsSender } from '../scheduler';
 import type { SerializedActor } from '../do/OrgWriter';
 import type { CommandRequest, CommandResponse } from '../engine/runner';
 import { authenticate, changePassword, login, logout, me, refresh, requestPasswordReset, resetPassword, updateProfile } from './auth';
-import { invoiceHtml, reportHtml, statementHtml } from './documents';
+import { extractReportRows, invoiceHtml, reportHtml, statementHtml } from './documents';
 
 type Vars = { actor: Actor; requestId: string };
 type C = Context<{ Bindings: Env; Variables: Vars }>;
@@ -422,7 +422,7 @@ app.get('/v1/reports/:name', async (c) => {
   const data = await def.run(c, org);
   const fmt = c.req.query('format');
   if (fmt === 'csv') {
-    const rows = Array.isArray(data) ? data : (data.rows ?? data.parties ?? data.items ?? data.categories ?? []);
+    const rows = extractReportRows(data);
     c.header('Content-Disposition', `attachment; filename="${c.req.param('name')}.csv"`);
     return c.body(R.toCsv(rows), 200, { 'Content-Type': 'text/csv; charset=utf-8' });
   }

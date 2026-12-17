@@ -52,43 +52,94 @@ export function invoiceHtml(d: { sale: any; items: any[]; payments: any[] }) {
   );
 }
 
-export function statementHtml(orgName: string, party: any, ledger: { openingCents: number; rows: any[]; closingCents: number }, from: string, to: string) {
+export function statementHtml(
+  orgName: string,
+  party: any,
+  ledger: { openingCents: number; rows: any[]; closingCents: number; receivableCents?: number; payableCents?: number },
+  from: string,
+  to: string,
+) {
   const rows = ledger.rows
     .map(
       (r) => `<tr><td>${esc(r.entry_date)}</td><td>${esc(r.memo)}</td><td class="n">${r.debit_cents ? formatLkr(r.debit_cents, false) : ''}</td>
        <td class="n">${r.credit_cents ? formatLkr(r.credit_cents, false) : ''}</td><td class="n">${formatLkr(r.balance_cents, false)}</td></tr>`,
     )
     .join('');
+  const ar = ledger.receivableCents ?? 0;
+  const ap = ledger.payableCents ?? 0;
+  const dualSummary =
+    ar !== 0 || ap !== 0
+      ? `<p><b>Buyer receivable (owes us):</b> ${formatLkr(ar)} &nbsp;|&nbsp; <b>Vendor payable (we owe):</b> ${formatLkr(ap)}</p>`
+      : '';
   return shell(
     `Statement ${party.name}`,
     `<h1>${esc(orgName)}</h1><div class="muted">STATEMENT OF ACCOUNT · ${esc(from)} to ${esc(to)}</div>
-     <p><b>${esc(party.name)}</b></p><p>Positive balance = amount owed to us; negative = amount we owe.</p>
+     <p><b>${esc(party.name)}</b></p><p>Positive balance = amount owed to us; negative = amount we owe.</p>${dualSummary}
      <table><thead><tr><th>Date</th><th>Details</th><th class="n">Debit</th><th class="n">Credit</th><th class="n">Balance</th></tr></thead>
      <tbody><tr><td></td><td>Opening balance</td><td></td><td></td><td class="n">${formatLkr(ledger.openingCents, false)}</td></tr>${rows}
      <tr class="tot"><td></td><td>Closing balance</td><td></td><td></td><td class="n">${formatLkr(ledger.closingCents)}</td></tr></tbody></table>`,
   );
 }
 
+/** Extract tabular rows from flat or nested report payloads for HTML/PDF and CSV export. */
+export function extractReportRows(data: unknown): Record<string, unknown>[] {
+  if (Array.isArray(data)) return data as Record<string, unknown>[];
+  if (!data || typeof data !== 'object') return [];
+  const obj = data as Record<string, unknown>;
+  for (const key of ['rows', 'parties', 'items', 'categories']) {
+    if (Array.isArray(obj[key])) return obj[key] as Record<string, unknown>[];
+  }
+  const out: Record<string, unknown>[] = [];
+  const walk = (node: Record<string, unknown>, prefix: string) => {
+    for (const [k, v] of Object.entries(node)) {
+      const sec = prefix ? `${prefix}.${k}` : k;
+      if (Array.isArray(v) && v.length > 0 && typeof v[0] === 'object' && v[0] !== null) {
+        for (const item of v) out.push({ section: sec, ...(item as Record<string, unknown>) });
+      } else if (v && typeof v === 'object' && !Array.isArray(v)) {
+        walk(v as Record<string, unknown>, sec);
+      }
+    }
+  };
+  walk(obj, '');
+  if (out.length > 0) return out;
+  // Fallback for pure summary objects (e.g. combined position)
+  const summaryRows: Record<string, unknown>[] = [];
+  const collectScalars = (node: Record<string, unknown>, prefix: string) => {
+    for (const [k, v] of Object.entries(node)) {
+      const key = prefix ? `${prefix}.${k}` : k;
+      if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') {
+        summaryRows.push({ metric: key, value: key.endsWith('_cents') || key.endsWith('Cents') ? formatLkr(Number(v)) : String(v) });
+      } else if (v && typeof v === 'object' && !Array.isArray(v)) {
+        collectScalars(v as Record<string, unknown>, key);
+      }
+    }
+  };
+  collectScalars(obj, '');
+  return summaryRows;
+}
+
 /** Generic printable HTML report (converted to PDF on-device via expo-print). */
 export function reportHtml(orgName: string, title: string, from: string, to: string, data: unknown) {
-  const rows = (Array.isArray(data)
-    ? data
-    : ((data as Record<string, unknown>)?.rows ??
-        (data as Record<string, unknown>)?.parties ??
-        (data as Record<string, unknown>)?.items ??
-        (data as Record<string, unknown>)?.categories ??
-        [])) as Record<string, unknown>[];
-  const summary =
-    data && !Array.isArray(data)
-      ? Object.entries(data as Record<string, unknown>)
-          .filter(([, v]) => typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean')
-          .map(([k, v]) => `<div><span class="muted">${esc(k)}:</span> <b>${esc(k.endsWith('_cents') || k.endsWith('Cents') ? formatLkr(Number(v)) : v)}</b></div>`)
-          .join('')
-      : '';
-  const cols = rows.length ? Object.keys(rows[0]!) : [];
+  const rows = extractReportRows(data);
+  const summaryParts: string[] = [];
+  if (data && !Array.isArray(data) && typeof data === 'object') {
+    const collectSummary = (node: Record<string, unknown>, prefix: string) => {
+      for (const [k, v] of Object.entries(node)) {
+        const label = prefix ? `${prefix}.${k}` : k;
+        if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') {
+          summaryParts.push(`<div><span class="muted">${esc(label)}:</span> <b>${esc(k.endsWith('_cents') || k.endsWith('Cents') ? formatLkr(Number(v)) : v)}</b></div>`);
+        } else if (v && typeof v === 'object' && !Array.isArray(v)) {
+          collectSummary(v as Record<string, unknown>, label);
+        }
+      }
+    };
+    collectSummary(data as Record<string, unknown>, '');
+  }
+  const summary = summaryParts.join('');
+  const cols = rows.length ? Array.from(rows.reduce((s, r) => { Object.keys(r).forEach((k) => s.add(k)); return s; }, new Set<string>())) : [];
   const head = cols.map((c) => `<th>${esc(c)}</th>`).join('');
   const bodyRows = rows
-    .map((r) => `<tr>${cols.map((c) => `<td class="${typeof r[c] === 'number' ? 'n' : ''}">${esc(c.endsWith('_cents') || c.endsWith('Cents') ? formatLkr(Number(r[c] ?? 0), false) : r[c])}</td>`).join('')}</tr>`)
+    .map((r) => `<tr>${cols.map((c) => `<td class="${typeof r[c] === 'number' ? 'n' : ''}">${esc(c.endsWith('_cents') || c.endsWith('Cents') ? formatLkr(Number(r[c] ?? 0), false) : r[c] ?? '')}</td>`).join('')}</tr>`)
     .join('');
   return shell(
     title,
