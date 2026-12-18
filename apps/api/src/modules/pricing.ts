@@ -30,7 +30,7 @@ export function computeRate(formula: Formula, marketCents: number, yieldBp: numb
 }
 
 export async function activeRuleVersion(db: Db, orgId: string, productType: string, date: string) {
-  return first<{ id: string; formula: Formula; params_json: string; version: number; confirmed_by_owner: number }>(
+  const versioned = await first<{ id: string | null; formula: Formula; params_json: string; version: number; confirmed_by_owner: number }>(
     db,
     `SELECT v.id, v.formula, v.params_json, v.version, v.confirmed_by_owner
        FROM pricing_rule_versions v JOIN pricing_rules r ON r.id = v.rule_id
@@ -40,6 +40,26 @@ export async function activeRuleVersion(db: Db, orgId: string, productType: stri
     productType,
     date,
   );
+  if (versioned && versioned.confirmed_by_owner) return versioned;
+  try {
+    const setting = await first<{ value_json: string; needs_confirmation: number }>(
+      db,
+      `SELECT value_json, needs_confirmation FROM settings WHERE org_id = ? AND key = 'pricing.default_formula'`,
+      orgId,
+    );
+    if (setting && (setting.needs_confirmation === 0 || !versioned)) {
+      return {
+        id: versioned?.id ?? null,
+        formula: JSON.parse(setting.value_json) as Formula,
+        params_json: versioned?.params_json ?? '{}',
+        version: versioned?.version ?? 0,
+        confirmed_by_owner: setting.needs_confirmation === 0 ? 1 : 0,
+      };
+    }
+  } catch {
+    // Minimal unit-test schemas may omit the settings table
+  }
+  return versioned;
 }
 
 export async function pricingVersionCreate(ctx: CommandContext, v: CommandInput<'pricing.version.create'>) {
