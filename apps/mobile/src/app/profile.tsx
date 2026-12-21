@@ -38,6 +38,14 @@ export default function Profile() {
   };
 
   const updatePassword = async () => {
+    if (!currentPassword) {
+      setError('Enter your current password');
+      return;
+    }
+    if (newPassword.length < 10) {
+      setError('New password must be at least 10 characters');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {

@@ -16,7 +16,12 @@ export default function PartyScreen() {
       <Stack.Screen options={{ title: p.data?.name ?? 'Party' }} />
       <Card title={p.data?.name}>
         <Muted>{[p.data?.phone, p.data?.address, (p.data?.roles ?? []).join(', ')].filter(Boolean).join(' · ')}</Muted>
-        <Row left="Balance (+ owes us / − we owe)" right={lkr(led.data?.closingCents)} />
+        {isBuyer || (led.data?.receivableCents ?? 0) !== 0 ? (
+          <Row left="Buyer receivable (owes us)" right={lkr(led.data?.receivableCents ?? 0)} />
+        ) : null}
+        {isVendor || (led.data?.payableCents ?? 0) !== 0 ? (
+          <Row left="Vendor payable (we owe)" right={lkr(led.data?.payableCents ?? 0)} />
+        ) : null}
       </Card>
       {isBuyer ? <Button title="New sale" onPress={() => router.push(`/forms/sale?partyId=${id}`)} /> : null}
       {isBuyer ? <Button kind="secondary" title="Record collection" onPress={() => router.push(`/forms/settlement?direction=in&partyId=${id}`)} /> : null}
