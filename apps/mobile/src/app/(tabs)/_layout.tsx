@@ -30,14 +30,14 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
           if (route.name === 'sell')
             return (
               <Pressable key={route.key} onPress={() => router.push('/forms/sale')} style={({ pressed }) => [s.sell, { backgroundColor: c.hero }, pressed && { transform: [{ scale: 0.96 }] }]} accessibilityRole="button" accessibilityLabel="New sale">
-                <Icon name={def.icon} size={18} color={c.copper} />
-                <T v="bodyStrong" color={c.white} style={{ fontFamily: F.bold }}>{label}</T>
+                <Icon name={def.icon} size={17} color={c.copper} />
+                <T v="bodyStrong" color={c.white} numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: F.bold, fontSize: 13 }}>{label}</T>
               </Pressable>
             );
           return (
             <Pressable key={route.key} onPress={() => navigateToTab(route.key)} style={s.item} accessibilityRole="tab" accessibilityState={{ selected: focused }}>
-              <Icon name={def.icon} size={21} color={focused ? c.primary : c.faint} />
-              <T v="caption" color={focused ? c.primary : c.faint} style={{ fontFamily: focused ? F.bold : F.medium, fontSize: 11, textAlign: 'center' }}>{label}</T>
+              <Icon name={def.icon} size={20} color={focused ? c.primary : c.faint} />
+              <T v="caption" color={focused ? c.primary : c.faint} numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: focused ? F.bold : F.medium, fontSize: 10.5, textAlign: 'center' }}>{label}</T>
             </Pressable>
           );
         })}
@@ -63,6 +63,6 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, paddingHorizontal: 6,
     borderTopWidth: 1,
   },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 2 },
-  sell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 12, marginHorizontal: 4 },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 4, paddingHorizontal: 2, minWidth: 0 },
+  sell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 10, borderRadius: 12, marginHorizontal: 2 },
 });

@@ -32,7 +32,7 @@ export default function More() {
   const { lang, setLang } = useLang();
   const { mode, setMode } = useThemeMode();
   const nextMode: Record<ThemeMode, ThemeMode> = { system: 'light', light: 'dark', dark: 'system' };
-  const modeLabel: Record<ThemeMode, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+  const modeLabel: Record<ThemeMode, string> = { system: t('more.themeSystem'), light: t('more.themeLight'), dark: t('more.themeDark') };
   return (
     <Screen title={t('more.title')} subtitle="Workspace & Settings">
       {GROUPS.map(([titleKey, rows]) => (
@@ -44,11 +44,11 @@ export default function More() {
             ))}
         </Card>
       ))}
-      <Card title="Preferences">
+      <Card title={t('more.preferences')}>
         <Row
           icon={mode === 'dark' ? 'moon' : 'sun'}
           iconTone="green"
-          left="Appearance"
+          left={t('more.appearance')}
           right={modeLabel[mode]}
           onPress={() => setMode(nextMode[mode])}
         />

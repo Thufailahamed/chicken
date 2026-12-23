@@ -54,6 +54,7 @@ export default function Money() {
       <Card title="Cheques not cleared">
         {(cheques.data ?? []).length === 0 ? <Muted>No pending cheques.</Muted> : (cheques.data ?? []).map((c) => (
           <Row key={c.id} icon="credit-card" iconTone="warn" left={`#${c.cheque_no} · ${c.party_name ?? ''}`} sub={`${c.direction} · ${c.bank_name} · ${c.cheque_date}`}
+            onPress={() => router.push(`/forms/cheque?id=${c.id}`)}
             trailing={<Pill tone="warn" label={lkr(c.amount_cents)} onPress={() => router.push(`/forms/cheque?id=${c.id}`)} />} />
         ))}
       </Card>

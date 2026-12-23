@@ -92,8 +92,8 @@ export default function Today() {
           </View>
           <T v="h1" style={{ fontSize: 22 }}>{firstName || session?.orgName}</T>
         </View>
-        <IconButton name="refresh-cw" badge={sync.pending + sync.failed > 0} onPress={() => router.push('/sync')} />
-        <IconButton name="bell" badge={(notes.data ?? []).some((n) => !n.read_at)} onPress={() => router.push('/notifications')} />
+        <IconButton name="refresh-cw" label="Sync status" badge={sync.pending + sync.failed > 0} onPress={() => router.push('/sync')} />
+        <IconButton name="bell" label="Notifications" badge={(notes.data ?? []).some((n) => !n.read_at)} onPress={() => router.push('/notifications')} />
       </View>
 
       <HeroCard>
