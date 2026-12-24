@@ -9,9 +9,9 @@ import { FMoney, FText } from '../../components/FormFields';
 import { useCommand } from '../../lib/useCommand';
 import { useBusinessUnits } from '../../lib/queries';
 import { today } from '../../lib/config';
-import { cents, optMoney, zDate } from '../../lib/schemas';
+import { cents, optMoney, zDate, zReq } from '../../lib/schemas';
 
-const schema = z.object({ name: z.string().trim().min(1, 'Required'), bankName: z.string().optional(), last4: z.string().max(4).optional(), opening: optMoney, openingDate: zDate });
+const schema = z.object({ name: zReq(), bankName: z.string().optional(), last4: z.string().max(4).optional(), opening: optMoney, openingDate: zDate });
 
 export default function MoneyAccountForm() {
   const [kind, setKind] = useState<'bank' | 'cash'>('bank');

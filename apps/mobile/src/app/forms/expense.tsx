@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { uuidv7 } from '@farm/shared';
-import { Button, ErrorText, Muted, Screen, Segmented } from '../../components/ui';
+import { Button, ErrorText, Field, Muted, Screen, Segmented } from '../../components/ui';
 import { FMoney, FSelect, FText } from '../../components/FormFields';
 import { useCommand } from '../../lib/useCommand';
 import { useBusinessUnits, useCategories, useMoneyAccounts } from '../../lib/queries';
@@ -22,13 +23,41 @@ export default function ExpenseForm() {
   const bus = useBusinessUnits();
   const farm = bus.data?.find((b) => b.kind === 'farm');
   const home = bus.data?.find((b) => b.kind === 'household');
-  const { control, handleSubmit } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { date: today() } });
+  const { control, handleSubmit, setValue } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { date: today() } });
   const cmd = useCommand('expense.create', { successMessage: (r) => r.refNo });
+  const catCmd = useCommand('expense.category.create', { stay: true });
+  const [addingCat, setAddingCat] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+
+  async function addCategory() {
+    const name = newCatName.trim();
+    if (!name) return;
+    const id = uuidv7();
+    const ok = await catCmd.submit({ id, name, scope });
+    if (ok) {
+      setValue('categoryId', id);
+      setNewCatName('');
+      setAddingCat(false);
+    }
+  }
+
   return (
     <Screen>
       <Stack.Screen options={{ title: scope === 'household' ? 'Home expense' : scope === 'shared' ? 'Shared expense' : 'Farm expense' }} />
       <Segmented value={scope} onChange={setScope} options={[{ value: 'farm', label: 'Farm' }, { value: 'household', label: 'Home' }, { value: 'shared', label: 'Shared' }]} />
       <FSelect control={control} name="categoryId" label="Category" options={(cats.data ?? []).filter((c) => c.scope === scope).map((c) => ({ value: c.id, label: c.name }))} />
+      {addingCat ? (
+        <View style={{ gap: 8 }}>
+          <Field label="New category name" value={newCatName} onChangeText={setNewCatName} placeholder="e.g. Education" />
+          {catCmd.error ? <ErrorText>{catCmd.error}</ErrorText> : null}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button small title="Add category" busy={catCmd.busy} onPress={() => void addCategory()} />
+            <Button small kind="ghost" title="Cancel" onPress={() => setAddingCat(false)} />
+          </View>
+        </View>
+      ) : (
+        <Button small kind="ghost" icon="plus" title="New category" onPress={() => setAddingCat(true)} />
+      )}
       <FText control={control} name="date" label="Date" />
       <FMoney control={control} name="amount" label="Amount (LKR)" />
       <FText control={control} name="description" label="Description" />

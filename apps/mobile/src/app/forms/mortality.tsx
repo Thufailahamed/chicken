@@ -21,7 +21,7 @@ export default function MortalityForm() {
   const [known, setKnown] = useState<'known' | 'unknown'>('known');
   const [method, setMethod] = useState<Method>('fifo');
   const [manual, setManual] = useState<Record<string, string>>({});
-  const { control, handleSubmit } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { date: today() } });
+  const { control, handleSubmit, setError, clearErrors } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { date: today() } });
   const v = useWatch({ control });
   const cage = cages.data?.find((c) => c.id === v.cageId);
   const sug = useApi<{ ok: boolean; available: number; allocations: { batchId: string; batchNo: string; inCage: number; quantity: number }[] }>(
@@ -57,14 +57,19 @@ export default function MortalityForm() {
       <Button
         title="Save"
         busy={cmd.busy}
-        onPress={handleSubmit((x) =>
-          cmd.submit({
+        onPress={handleSubmit((x) => {
+          if (known === 'known' && !x.batchId) {
+            setError('batchId', { type: 'manual', message: 'Select a batch' });
+            return;
+          }
+          clearErrors('batchId');
+          return cmd.submit({
             id: uuidv7(), date: x.date, cageId: x.cageId, quantity: Number(x.quantity), cause: x.cause, notes: x.notes,
             ...(known === 'known'
               ? { batchId: x.batchId }
               : { allocations: allocations.filter((a) => a.quantity > 0).map((a) => ({ batchId: a.batchId, quantity: a.quantity })), costingMethod: Object.keys(manual).length ? 'manual' : method }),
-          }),
-        )}
+          });
+        })}
       />
     </Screen>
   );

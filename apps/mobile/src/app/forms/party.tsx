@@ -5,10 +5,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { uuidv7 } from '@farm/shared';
 import { Button, ErrorText, Screen, Segmented } from '../../components/ui';
+import { zReq } from '../../lib/schemas';
 import { FText } from '../../components/FormFields';
 import { useCommand } from '../../lib/useCommand';
 
-const schema = z.object({ name: z.string().trim().min(1, 'Required'), phone: z.string().optional(), address: z.string().optional(), idNumber: z.string().optional(), notes: z.string().optional() });
+const schema = z.object({ name: zReq(), phone: z.string().optional(), address: z.string().optional(), idNumber: z.string().optional(), notes: z.string().optional() });
 
 export default function PartyForm() {
   const [role, setRole] = useState<'buyer' | 'vendor' | 'both'>('buyer');

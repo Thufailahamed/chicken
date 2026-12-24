@@ -17,6 +17,15 @@ export default function SmsForm() {
   const logs = useApi<any[]>(partyId ? `/v1/sms/logs?partyId=${partyId}` : '/v1/sms/logs');
 
   const openNativeComposer = async () => {
+    if (!recipient.trim()) {
+      setError('Enter a recipient phone number');
+      return;
+    }
+    if (!message.trim()) {
+      setError('Enter a message');
+      return;
+    }
+    setError(null);
     const sep = Platform.OS === 'ios' ? '&' : '?';
     const url = `sms:${encodeURIComponent(recipient.trim())}${sep}body=${encodeURIComponent(message)}`;
     const supported = await Linking.canOpenURL(url).catch(() => false);
@@ -37,6 +46,14 @@ export default function SmsForm() {
   };
 
   const sendViaGateway = async () => {
+    if (!recipient.trim()) {
+      setError('Enter a recipient phone number');
+      return;
+    }
+    if (!message.trim()) {
+      setError('Enter a message');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {

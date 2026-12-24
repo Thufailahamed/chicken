@@ -9,10 +9,10 @@ import { FMoney, FText } from '../../components/FormFields';
 import { useCommand } from '../../lib/useCommand';
 import { useApi, useBusinessUnits } from '../../lib/queries';
 import { today } from '../../lib/config';
-import { cents, optMoney } from '../../lib/schemas';
+import { cents, optMoney, zReq } from '../../lib/schemas';
 
 const schema = z.object({
-  name: z.string().trim().min(1, 'Required'), phone: z.string().optional(), roleTitle: z.string().optional(), startDate: z.string().optional(),
+  name: zReq(), phone: z.string().optional(), roleTitle: z.string().optional(), startDate: z.string().optional(),
   rate: optMoney, farmPct: z.string().regex(/^\d{1,3}$/, '0–100').refine((s) => Number(s) <= 100, '0–100'),
 });
 type PayType = 'monthly' | 'weekly' | 'daily' | 'piece';

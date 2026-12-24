@@ -5,15 +5,16 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { uuidv7 } from '@farm/shared';
 import { Button, ErrorText, Muted, Screen, Select } from '../../components/ui';
+import { zReq } from '../../lib/schemas';
 import { FText } from '../../components/FormFields';
 import { useCommand } from '../../lib/useCommand';
 import { useApi } from '../../lib/queries';
 
 const schema = z.object({
-  fullName: z.string().trim().min(1, 'Required'),
+  fullName: zReq(),
   email: z.email('Enter a valid email'),
   phone: z.string().optional(),
-  password: z.string().min(10, 'At least 10 characters'),
+  password: z.string({ error: 'Required' }).min(10, 'At least 10 characters'),
 });
 
 export default function UserForm() {

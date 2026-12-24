@@ -9,10 +9,10 @@ import { FMoney, FSelect, FText } from '../../components/FormFields';
 import { useCommand } from '../../lib/useCommand';
 import { useBusinessUnits, useCategories } from '../../lib/queries';
 import { today } from '../../lib/config';
-import { cents, zDate, zId, zMoney } from '../../lib/schemas';
+import { cents, zDate, zId, zMoney, zReq } from '../../lib/schemas';
 
 const schema = z.object({
-  categoryId: zId, description: z.string().trim().min(1, 'Required'), amount: zMoney, nextDueDate: zDate,
+  categoryId: zId, description: zReq(), amount: zMoney, nextDueDate: zDate,
   farmPct: z.string().regex(/^\d{1,3}$/, '0–100').refine((s) => Number(s) <= 100, '0–100'),
 });
 type Freq = 'weekly' | 'monthly' | 'quarterly' | 'yearly';
