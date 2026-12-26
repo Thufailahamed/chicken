@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Animated, FlatList, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
-  type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
+  ActivityIndicator, Animated, Dimensions, FlatList, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -43,6 +43,78 @@ export const Icon = ({ name, size = 20, color }: { name: IconName; size?: number
  * Page container. Pass `title` on tab screens (no native header) to get the large left-aligned title
  * with optional icon buttons on the right; stack screens use the native header and omit it.
  */
+type ViewRef = ComponentRef<typeof View>;
+type ScrollRef = ComponentRef<typeof ScrollView>;
+const ScrollFocusContext = createContext<((node: ViewRef | null) => void) | null>(null);
+
+/** Returns extra bottom padding equal to the on-screen keyboard height so lower form fields stay visible. */
+export function useKeyboardPadding() {
+  const [kb, setKb] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setKb(e.endCoordinates.height));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKb(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  return kb;
+}
+
+/** ScrollView that automatically scrolls any focused Field cleanly above the on-screen keyboard. */
+export function KeyboardScrollView({ children, contentContainerStyle }: { children: ReactNode; contentContainerStyle?: StyleProp<ViewStyle> }) {
+  const scrollRef = useRef<ScrollRef>(null);
+  const scrollY = useRef(0);
+  const kbRef = useRef(0);
+  const focusedRef = useRef<ViewRef | null>(null);
+  const [kbPad, setKbPad] = useState(0);
+
+  const ensureVisible = (node: ViewRef | null) => {
+    if (!node || kbRef.current <= 0) return;
+    node.measureInWindow((_x: number, y: number, _w: number, h: number) => {
+      const visibleBottom = Dimensions.get('window').height - kbRef.current - 28;
+      if (y + h > visibleBottom) {
+        const delta = y + h - visibleBottom;
+        scrollRef.current?.scrollTo({ y: Math.max(0, scrollY.current + delta), animated: true });
+      }
+    });
+  };
+
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      kbRef.current = e.endCoordinates.height;
+      setKbPad(e.endCoordinates.height);
+      setTimeout(() => ensureVisible(focusedRef.current), 60);
+    });
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => {
+      kbRef.current = 0;
+      setKbPad(0);
+    });
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+
+  const onFieldFocus = (node: ViewRef | null) => {
+    focusedRef.current = node;
+    if (kbRef.current > 0) setTimeout(() => ensureVisible(node), 60);
+  };
+
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrollY.current = e.nativeEvent.contentOffset.y;
+  };
+
+  return (
+    <ScrollFocusContext.Provider value={onFieldFocus}>
+      <ScrollView
+        ref={scrollRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={[contentContainerStyle, kbPad > 0 && { paddingBottom: kbPad + 48 }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {children}
+      </ScrollView>
+    </ScrollFocusContext.Provider>
+  );
+}
+
 export function Screen({ children, scroll = true, title, subtitle, right }: { children: ReactNode; scroll?: boolean; title?: string; subtitle?: string; right?: ReactNode }) {
   const insets = useSafeAreaInsets();
   const c = useColors();
@@ -70,9 +142,9 @@ export function Screen({ children, scroll = true, title, subtitle, right }: { ch
       <SyncBanner />
       <Animated.View style={{ flex: 1, opacity }}>
         {scroll ? (
-          <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <KeyboardScrollView contentContainerStyle={s.scroll}>
             {children}
-          </ScrollView>
+          </KeyboardScrollView>
         ) : (
           children
         )}
@@ -225,11 +297,19 @@ export function Button({ title, onPress, kind = 'primary', busy, disabled, icon,
 }
 
 /** Square icon button used in page headers. */
-export const IconButton = ({ name, onPress, badge }: { name: IconName; onPress: () => void; badge?: boolean }) => {
+export const IconButton = ({ name, onPress, badge, label }: { name: IconName; onPress: () => void; badge?: boolean; label?: string }) => {
   const c = useColors();
   return (
-    <Pressable onPress={onPress} hitSlop={6} style={({ pressed }) => [s.iconBtn, { backgroundColor: c.card, borderWidth: 1, borderColor: c.line }, pressed && { backgroundColor: c.sunken }]}>
-      <Icon name={name} size={19} color={c.text} />
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={label ?? name.replace(/-/g, ' ')}
+      style={({ pressed }) => [s.iconBtn, { backgroundColor: c.card, borderWidth: 1, borderColor: c.line }, pressed && { backgroundColor: c.sunken }]}
+    >
+      <View accessible={false} importantForAccessibility="no-hide-descendants">
+        <Icon name={name} size={19} color={c.text} />
+      </View>
       {badge ? <View style={[s.iconBadge, { backgroundColor: c.copper, borderColor: c.card }]} /> : null}
     </Pressable>
   );
@@ -262,8 +342,10 @@ export function Field({ label, error, secureTextEntry, valid, ...p }: TextInputP
   const [focus, setFocus] = useState(false);
   const [hidden, setHidden] = useState(!!secureTextEntry);
   const c = useColors();
+  const wrapRef = useRef<ViewRef>(null);
+  const scrollToFocus = useContext(ScrollFocusContext);
   return (
-    <View style={{ gap: 6 }}>
+    <View ref={wrapRef} collapsable={false} style={{ gap: 6 }}>
       <T v="eyebrow" color={c.muted}>{label}</T>
       <View
         style={[
@@ -277,7 +359,11 @@ export function Field({ label, error, secureTextEntry, valid, ...p }: TextInputP
           placeholderTextColor={c.faint}
           {...p}
           secureTextEntry={secureTextEntry ? hidden : false}
-          onFocus={(e) => (setFocus(true), p.onFocus?.(e))}
+          onFocus={(e) => {
+            setFocus(true);
+            scrollToFocus?.(wrapRef.current);
+            p.onFocus?.(e);
+          }}
           onBlur={(e) => (setFocus(false), p.onBlur?.(e))}
           style={[{ flex: 1, paddingVertical: 14, fontSize: 15, fontFamily: F.medium, color: c.text }, p.style]}
         />
@@ -307,7 +393,16 @@ export function Select({ label, value, options, onChange, placeholder = 'Selectâ
   const c = useColors();
   const insets = useSafeAreaInsets();
   const cur = options.find((o) => o.value === value);
-  const filtered = options.filter((o) => o.label.toLowerCase().includes(q.toLowerCase()));
+  const kbPad = useKeyboardPadding();
+  const norm = (v: string) => v.toLowerCase().replace(/[_Â·-]+/g, ' ');
+  const tokens = norm(q).trim().split(/\s+/).filter(Boolean);
+  const filtered = tokens.length === 0
+    ? options
+    : options.filter((o) => {
+        const hay = `${o.label} ${o.sub ?? ''}`.toLowerCase();
+        const hayNorm = norm(hay);
+        return tokens.every((tok) => hay.includes(tok) || hayNorm.includes(tok));
+      });
   const dragY = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(0)).current;
 
@@ -361,7 +456,7 @@ export function Select({ label, value, options, onChange, placeholder = 'Selectâ
       {error ? <ErrorText>{error}</ErrorText> : null}
       <Modal visible={open} transparent animationType="none" statusBarTranslucent onRequestClose={close}>
         <InCard.Provider value={false}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: Platform.OS === 'android' ? kbPad : 0 }}>
             <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14, 20, 18, 0.45)', opacity: fade }]}>
               <Pressable style={{ flex: 1 }} onPress={close} />
             </Animated.View>
@@ -372,7 +467,7 @@ export function Select({ label, value, options, onChange, placeholder = 'Selectâ
                 borderTopRightRadius: 18,
                 borderTopWidth: 1,
                 borderColor: c.line,
-                maxHeight: '68%',
+                maxHeight: kbPad > 0 ? '92%' : '72%',
                 paddingBottom: Math.max(insets.bottom, 14),
                 transform: [{ translateY: dragY }],
               }}
@@ -383,10 +478,15 @@ export function Select({ label, value, options, onChange, placeholder = 'Selectâ
                   <T v="h2" style={{ flex: 1 }}>{label}</T>
                   <IconButton name="x" onPress={close} />
                 </View>
-                {options.length > 5 ? (
+                {options.length > 3 ? (
                   <View style={[s.input, s.selectBox, { backgroundColor: c.sunken, borderColor: c.line, paddingVertical: 10 }]}>
                     <Icon name="search" size={16} color={c.muted} />
-                    <TextInput placeholder="Search" placeholderTextColor={c.faint} value={q} onChangeText={setQ} style={{ flex: 1, fontFamily: F.medium, fontSize: 15, color: c.text, paddingVertical: 0 }} />
+                    <TextInput placeholder="Searchâ€¦" placeholderTextColor={c.faint} value={q} onChangeText={setQ} style={{ flex: 1, fontFamily: F.medium, fontSize: 15, color: c.text, paddingVertical: 0 }} />
+                    {q ? (
+                      <Pressable hitSlop={8} onPress={() => setQ('')} accessibilityLabel="Clear search">
+                        <Icon name="x" size={16} color={c.muted} />
+                      </Pressable>
+                    ) : null}
                   </View>
                 ) : null}
               </View>
@@ -408,7 +508,7 @@ export function Select({ label, value, options, onChange, placeholder = 'Selectâ
                     }}
                   />
                 )}
-                ListEmptyComponent={<T v="caption" style={{ padding: 20, textAlign: 'center' }}>Nothing to choose from yet.</T>}
+                ListEmptyComponent={<T v="caption" style={{ padding: 20, textAlign: 'center' }}>{q.trim() ? `No matches for "${q.trim()}".` : 'Nothing to choose from yet.'}</T>}
               />
             </Animated.View>
           </KeyboardAvoidingView>

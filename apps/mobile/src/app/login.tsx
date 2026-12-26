@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FlockoraMark } from '../components/FlockoraLogo';
 import { useColors, useIsDark } from '../components/theme';
-import { Button, ErrorText, F, Field, Icon, T } from '../components/ui';
+import { Button, ErrorText, F, Field, Icon, KeyboardScrollView, T } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { useT } from '../lib/i18n';
 
@@ -36,7 +36,7 @@ export default function Login() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <KeyboardScrollView contentContainerStyle={s.scroll}>
           <View style={s.topRow}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <FlockoraMark size={40} variant={dark ? 'dark' : 'light'} />
@@ -93,7 +93,7 @@ export default function Login() {
             <Icon name="shield" size={14} color={c.sage} />
             <T v="caption" color={c.muted}>Encrypted session · Offline-ready after first sign-in</T>
           </View>
-        </ScrollView>
+        </KeyboardScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
