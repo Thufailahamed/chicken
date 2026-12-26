@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Animated, Dimensions, FlatList, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Animated, Dimensions, FlatList, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
   type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -65,6 +65,8 @@ export function KeyboardScrollView({ children, contentContainerStyle }: { childr
   const kbRef = useRef(0);
   const focusedRef = useRef<ViewRef | null>(null);
   const [kbPad, setKbPad] = useState(0);
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
 
   const ensureVisible = (node: ViewRef | null) => {
     if (!node || kbRef.current <= 0) return;
@@ -105,7 +107,7 @@ export function KeyboardScrollView({ children, contentContainerStyle }: { childr
         ref={scrollRef}
         onScroll={onScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={[contentContainerStyle, kbPad > 0 && { paddingBottom: kbPad + 48 }]}
+        contentContainerStyle={[contentContainerStyle, isTablet && { width: '100%', maxWidth: 680, alignSelf: 'center' }, kbPad > 0 && { paddingBottom: kbPad + 48 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -394,6 +396,8 @@ export function Select({ label, value, options, onChange, placeholder = 'Selectâ
   const insets = useSafeAreaInsets();
   const cur = options.find((o) => o.value === value);
   const kbPad = useKeyboardPadding();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
   const norm = (v: string) => v.toLowerCase().replace(/[_Â·-]+/g, ' ');
   const tokens = norm(q).trim().split(/\s+/).filter(Boolean);
   const filtered = tokens.length === 0
@@ -469,6 +473,7 @@ export function Select({ label, value, options, onChange, placeholder = 'Selectâ
                 borderColor: c.line,
                 maxHeight: kbPad > 0 ? '92%' : '72%',
                 paddingBottom: Math.max(insets.bottom, 14),
+                ...(isTablet ? { width: '100%', maxWidth: 600, alignSelf: 'center' as const } : null),
                 transform: [{ translateY: dragY }],
               }}
             >
