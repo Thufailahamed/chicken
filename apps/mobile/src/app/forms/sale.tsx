@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatLkr, lineTotalPerKg, lineTotalPerUnit, parseDecimal, uuidv7 } from '@farm/shared';
 import { CommissionPicker, type CommissionInputPayload } from '../../components/CommissionPicker';
+import { InlinePaymentsEditor, type InlinePaymentLine } from '../../components/InlinePaymentsEditor';
 import {
-  Button, C, Card, ErrorText, F, Field, Icon, IconButton, Muted, R, Segmented, Select, Stepper, T, TicketBar, type IconName,
+  Button, C, Card, ErrorText, F, Field, Icon, IconButton, KeyboardScrollView, Muted, R, Segmented, Select, Stepper, T, TicketBar, type IconName,
 } from '../../components/ui';
 import { useColors } from '../../components/theme';
 import { useCommand } from '../../lib/useCommand';
@@ -71,8 +72,10 @@ export default function SaleScreen() {
   const [basis, setBasis] = useState<Basis>('per_kg');
   const [lines, setLines] = useState<Line[]>([]);
   const [partyId, setPartyId] = useState<string | undefined>(params.partyId);
-  const [pay, setPay] = useState<'paid' | 'credit'>('paid');
+  const [pay, setPay] = useState<'paid' | 'credit' | 'split'>('paid');
   const [paid, setPaid] = useState('');
+  const [dueDate, setDueDate] = useState('');
+  const [splitLines, setSplitLines] = useState<InlinePaymentLine[]>([]);
   const [discount, setDiscount] = useState('');
   const [accountId, setAccountId] = useState<string | undefined>();
   const [localError, setLocalError] = useState<string | null>(null);
@@ -140,11 +143,18 @@ export default function SaleScreen() {
     }
     const acc = accounts.data?.find((a) => a.id === accountId) ?? accounts.data?.find((a) => a.kind === 'cash');
     const amountPaid = pay === 'paid' ? total : safe(() => cents(paid));
+    const payments =
+      pay === 'split'
+        ? splitLines.map(({ label: _l, ...rest }) => rest)
+        : amountPaid > 0 && acc
+          ? [{ id: uuidv7(), method: acc.kind, amountCents: amountPaid, moneyAccountId: acc.id }]
+          : [];
     const id = uuidv7();
     const ok = await cmd.submit({
       id,
       partyId,
       date,
+      dueDate: pay !== 'paid' && dueDate.trim() ? dueDate.trim() : undefined,
       paymentTerms: pay === 'paid' ? 'immediate' : 'credit',
       discountCents: safe(() => cents(discount)),
       lines: lines.map((l) =>
@@ -152,13 +162,15 @@ export default function SaleScreen() {
           ? { type: 'live_chicken' as const, cageId: l.cageId!, batchId: l.batchId!, headCount: Number(l.qty), weightG: l.weightKg ? milli(l.weightKg) : undefined, priceBasis: basis, unitPriceCents: cents(l.price), dailyPriceId: liveRate?.id }
           : { type: 'inventory' as const, itemId: l.itemId!, quantityMilli: milli(l.qty), weightG: l.weightKg ? milli(l.weightKg) : undefined, priceBasis: basis, unitPriceCents: cents(l.price) },
       ),
-      payments: amountPaid > 0 && acc ? [{ id: uuidv7(), method: acc.kind, amountCents: amountPaid, moneyAccountId: acc.id }] : [],
+      payments,
       commission,
     });
     if (ok) {
       setLastSaleId(id);
       setLines([]);
       setPaid('');
+      setDueDate('');
+      setSplitLines([]);
       setDiscount('');
       setCommission(undefined);
     }
@@ -173,7 +185,7 @@ export default function SaleScreen() {
           headerRight: () => (lastSaleId ? <IconButton name="share" onPress={() => sharePdfFromApi(`/v1/sales/${lastSaleId}/invoice.html`)} /> : null),
         }}
       />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 140 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <KeyboardScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 140 }}>
         <Segmented
           scroll
           value={cat}
@@ -249,12 +261,23 @@ export default function SaleScreen() {
 
         <Card title="Customer & payment">
           <Select label="Buyer" value={partyId} onChange={setPartyId} options={(buyers.data ?? []).map((b) => ({ value: b.id, label: b.name, sub: b.receivable_cents ? `owes ${lkr(b.receivable_cents)}` : undefined }))} />
-          <Segmented value={pay} onChange={setPay} options={[{ value: 'paid', label: 'Paid in full' }, { value: 'credit', label: 'Credit / part paid' }]} />
+          <Segmented
+            value={pay}
+            onChange={setPay}
+            options={[
+              { value: 'paid', label: 'Paid in full' },
+              { value: 'credit', label: 'Credit / part paid' },
+              { value: 'split', label: 'Split / cheque / goods' },
+            ]}
+          />
           {pay === 'credit' ? <Field label="Received now (optional)" keyboardType="decimal-pad" placeholder="0.00" value={paid} onChangeText={setPaid} /> : null}
-          <Select label="Received into" value={accountId ?? accounts.data?.find((a) => a.kind === 'cash')?.id} onChange={setAccountId} options={(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name, sub: a.kind }))} />
+          {pay !== 'paid' ? <Field label="Due date for reminder (optional, YYYY-MM-DD)" placeholder="YYYY-MM-DD" value={dueDate} onChangeText={setDueDate} /> : null}
+          {pay !== 'split' ? (
+            <Select label="Received into" value={accountId ?? accounts.data?.find((a) => a.kind === 'cash')?.id} onChange={setAccountId} options={(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name, sub: a.kind }))} />
+          ) : null}
           <Field label="Discount (optional)" keyboardType="decimal-pad" placeholder="0.00" value={discount} onChangeText={setDiscount} />
-          <Muted>Cheques or goods instead of money: sell on credit, then record a collection.</Muted>
         </Card>
+        {pay === 'split' ? <InlinePaymentsEditor direction="in" lines={splitLines} onChange={setSplitLines} /> : null}
         <CommissionPicker
           grossCents={total}
           qtyMilli={lines.reduce((s, l) => s + safe(() => (l.weightKg ? milli(l.weightKg) : l.kind === 'live' ? Number(l.qty || 0) * 1000 : milli(l.qty))), 0)}
@@ -263,7 +286,7 @@ export default function SaleScreen() {
         />
         {localError || cmd.error ? <ErrorText>{localError ?? cmd.error}</ErrorText> : null}
         {lastSaleId ? <Button kind="secondary" icon="share" title="Share last invoice (PDF)" onPress={() => sharePdfFromApi(`/v1/sales/${lastSaleId}/invoice.html`)} /> : null}
-      </ScrollView>
+      </KeyboardScrollView>
 
       <View style={[s.ticketWrap, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         <TicketBar
