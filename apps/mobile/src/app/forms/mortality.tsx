@@ -5,7 +5,8 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { uuidv7 } from '@farm/shared';
-import { Button, Card, ErrorText, Muted, Row, Screen, Segmented } from '../../components/ui';
+import { Button, Card, ErrorText, F, Muted, Row, Screen, Segmented } from '../../components/ui';
+import { useColors } from '../../components/theme';
 import { FNumber, FSelect, FText } from '../../components/FormFields';
 import { useCommand } from '../../lib/useCommand';
 import { useApi, useCages } from '../../lib/queries';
@@ -17,6 +18,7 @@ const schema = z.object({ cageId: zId, date: zDate, quantity: zInt, batchId: z.s
 type Method = 'fifo' | 'weighted_average' | 'manual';
 
 export default function MortalityForm() {
+  const c = useColors();
   const cages = useCages();
   const [known, setKnown] = useState<'known' | 'unknown'>('known');
   const [method, setMethod] = useState<Method>('fifo');
@@ -45,7 +47,7 @@ export default function MortalityForm() {
           {allocations.map((a) => (
             <View key={a.batchId} style={{ flexDirection: 'row', alignItems: 'center' }}>
               <View style={{ flex: 1 }}><Row left={a.batchNo} sub={`${a.inCage} in cage`} /></View>
-              <TextInput keyboardType="number-pad" value={String(a.quantity)} onChangeText={(t) => setManual({ ...manual, [a.batchId]: t })} style={{ width: 70, borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 8, textAlign: 'right' }} />
+              <TextInput keyboardType="number-pad" value={String(a.quantity)} onChangeText={(t) => setManual({ ...manual, [a.batchId]: t })} style={{ width: 76, borderRadius: 14, padding: 12, textAlign: 'center', fontFamily: F.medium, fontSize: 16, color: c.text, backgroundColor: c.field }} />
             </View>
           ))}
           <Muted>{`Costing method recorded: ${Object.keys(manual).length ? 'manual' : method}`}</Muted>

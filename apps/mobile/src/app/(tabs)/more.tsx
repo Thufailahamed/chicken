@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Alert } from 'react-native';
-import { Card, Row, Screen, type IconName } from '../../components/ui';
+import { Card, IconButton, Row, Screen, type IconName } from '../../components/ui';
 import { useThemeMode, type ThemeMode } from '../../components/theme';
 import { useAuth } from '../../lib/auth';
 import { useLang, useT, type I18nKey } from '../../lib/i18n';
@@ -34,7 +34,7 @@ export default function More() {
   const nextMode: Record<ThemeMode, ThemeMode> = { system: 'light', light: 'dark', dark: 'system' };
   const modeLabel: Record<ThemeMode, string> = { system: t('more.themeSystem'), light: t('more.themeLight'), dark: t('more.themeDark') };
   return (
-    <Screen title={t('more.title')} subtitle="Workspace & Settings">
+    <Screen title={t('more.title')} left={<IconButton name="user" label="Profile" onPress={() => router.push('/profile')} />} right={<IconButton name="bell" label="Notifications" onPress={() => router.push('/notifications')} />}>
       {GROUPS.map(([titleKey, rows]) => (
         <Card key={titleKey} title={t(titleKey)}>
           {rows

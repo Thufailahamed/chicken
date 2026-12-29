@@ -36,7 +36,7 @@ export default function Users() {
       </Card>
       <Modal visible={!!selected} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 }} onPress={() => setSelected(null)}>
-          <Pressable style={{ backgroundColor: c.card, borderRadius: 20, padding: 18, gap: 10 }} onPress={() => {}}>
+          <Pressable style={{ backgroundColor: c.card, borderRadius: 26, padding: 18, gap: 10 }} onPress={() => {}}>
             {selected ? (
               <>
                 <Row left={selected.full_name} sub={`${selected.email} · ${selected.role_name} · ${selected.status}`} />

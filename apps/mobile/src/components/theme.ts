@@ -2,57 +2,62 @@ import { useColorScheme } from 'react-native';
 import * as SQLite from 'expo-sqlite';
 import { create } from 'zustand';
 
-/** Flockora light palette — Warm Cream canvas, Deep Forest Green primary, Muted Sage secondary, Warm Copper restrained accent. */
+/**
+ * Flockora light palette: warm cream canvas, white cards, charcoal bars and buttons, fresh green accent.
+ * `accent` is a fill colour (always pair with `onAccent`); use `primary` for green text and icons, which needs more contrast.
+ */
 export const LIGHT = {
-  bg: '#F7F6F0',
+  bg: '#F4F1EA',
   card: '#FFFFFF',
-  sunken: '#EFECE3',
-  text: '#222A27',
-  muted: '#727A75',
-  faint: '#9BA29D',
-  line: '#E4E2D8',
-  primary: '#183C32',
-  primaryDark: '#102922',
-  primarySoft: '#E6EFEA',
-  sage: '#78917D',
-  copper: '#C78B52',
-  copperSoft: '#F6ECE1',
-  mint: '#78917D',
-  mintSoft: '#22493D',
-  hero: '#183C32',
-  heroLine: '#275346',
-  heroMuted: '#A8B9AE',
-  warn: '#C78B52',
-  warnSoft: '#FAF0E4',
-  danger: '#B83B32',
-  dangerSoft: '#F9E6E4',
+  sunken: '#E7E5D9',
+  field: '#F4F1EA',
+  text: '#262626',
+  muted: '#6E6E67',
+  faint: '#A5A59C',
+  line: '#EBE8DF',
+  primary: '#2A7F4D',
+  primarySoft: '#E3F2E6',
+  sage: '#8A9A8C',
+  accent: '#72C98F',
+  accentSoft: '#DFF2E4',
+  onAccent: '#17301F',
+  cta: '#262626',
+  onCta: '#FFFFFF',
+  hero: '#262626',
+  heroLine: '#3A3A3A',
+  heroMuted: '#A9A9A2',
+  warn: '#8A670C',
+  warnSoft: '#F7EFD6',
+  danger: '#C2413A',
+  dangerSoft: '#FBE7E5',
   white: '#FFFFFF',
 };
 
-/** Flockora dark palette — deep forest-charcoal surfaces with high-contrast cream/sage typography. */
+/** Flockora dark palette: neutral charcoal surfaces; the green accent also carries the main buttons. */
 export const DARK: typeof LIGHT = {
-  bg: '#0E1412',
-  card: '#17211D',
-  sunken: '#1F2C27',
-  text: '#EEF2EF',
-  muted: '#9AA7A0',
-  faint: '#6B7871',
-  line: '#283832',
-  primary: '#2A6B57',
-  primaryDark: '#1E4F40',
-  primarySoft: '#1E332B',
-  sage: '#8FA894',
-  copper: '#D49A62',
-  copperSoft: '#31251A',
-  mint: '#8FA894',
-  mintSoft: '#223B32',
-  hero: '#132B24',
-  heroLine: '#254D41',
-  heroMuted: '#9FB3A7',
-  warn: '#D49A62',
-  warnSoft: '#30251B',
-  danger: '#E06C64',
-  dangerSoft: '#341D1B',
+  bg: '#141513',
+  card: '#1F211E',
+  sunken: '#2D302B',
+  field: '#2A2D28',
+  text: '#F3F1EA',
+  muted: '#A6A69D',
+  faint: '#73736B',
+  line: '#2C2F2A',
+  primary: '#7BD39A',
+  primarySoft: '#22382A',
+  sage: '#94A696',
+  accent: '#72C98F',
+  accentSoft: '#22382A',
+  onAccent: '#17301F',
+  cta: '#72C98F',
+  onCta: '#17301F',
+  hero: '#2D302B',
+  heroLine: '#3A3D37',
+  heroMuted: '#A9A9A2',
+  warn: '#DDB95A',
+  warnSoft: '#332C18',
+  danger: '#EC7C74',
+  dangerSoft: '#3A211F',
   white: '#FFFFFF',
 };
 
@@ -95,19 +100,10 @@ export function useColors(): Colors {
 }
 
 export const F = {
-  regular: 'PlusJakartaSans_400Regular',
-  medium: 'PlusJakartaSans_500Medium',
-  semibold: 'PlusJakartaSans_600SemiBold',
-  bold: 'PlusJakartaSans_700Bold',
-  heavy: 'PlusJakartaSans_800ExtraBold',
+  regular: 'DMSans_400Regular',
+  medium: 'DMSans_500Medium',
+  semibold: 'DMSans_600SemiBold',
+  bold: 'DMSans_700Bold',
 };
 
-export const R = { card: 14, tile: 12, control: 10, pill: 999 };
-
-export const shadow = {
-  shadowColor: 'transparent',
-  shadowOpacity: 0,
-  shadowRadius: 0,
-  shadowOffset: { width: 0, height: 0 },
-  elevation: 0,
-};
+export const R = { card: 26, tile: 20, control: 18, pill: 999 };

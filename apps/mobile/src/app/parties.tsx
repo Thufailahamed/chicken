@@ -24,7 +24,7 @@ export default function Parties() {
           keyExtractor={(p) => p.id}
           onRefresh={() => void list.refetch()}
           refreshing={list.isFetching}
-          contentContainerStyle={{ margin: 16, borderRadius: 22, overflow: 'hidden', backgroundColor: c.card }}
+          contentContainerStyle={{ margin: 16, borderRadius: 26, overflow: 'hidden', backgroundColor: c.card }}
           ListEmptyComponent={
             <View style={{ padding: 20 }}>
               <Muted>{q.trim() ? 'No matching buyers or vendors.' : 'No buyers or vendors yet.'}</Muted>

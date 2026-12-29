@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FlockoraMark } from '../components/FlockoraLogo';
 import { useColors, useIsDark } from '../components/theme';
-import { Button, ErrorText, F, Field, Icon, KeyboardScrollView, T } from '../components/ui';
+import { Button, ErrorText, Field, Icon, KeyboardScrollView, T } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { useT } from '../lib/i18n';
 
@@ -37,26 +37,17 @@ export default function Login() {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <KeyboardScrollView contentContainerStyle={s.scroll}>
-          <View style={s.topRow}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <FlockoraMark size={40} variant={dark ? 'dark' : 'light'} />
-              <View>
-                <T v="eyebrow" color={c.primary}>{t('login.title')}</T>
-                <T v="caption" color={c.muted}>Your poultry farm. Under control.</T>
-              </View>
+          <View style={{ alignItems: 'center', gap: 18 }}>
+            <FlockoraMark size={84} variant={dark ? 'dark' : 'light'} />
+            <View style={{ alignItems: 'center', gap: 8 }}>
+              <T v="display" style={{ textAlign: 'center' }}>{'Sign in to\nyour farm'}</T>
+              <T v="body" color={c.muted} style={{ textAlign: 'center', fontSize: 16, maxWidth: 320 }}>
+                Your flocks, sales and accounts.
+              </T>
             </View>
           </View>
 
-          <View style={{ gap: 8, marginTop: 8 }}>
-            <T v="display" color={c.text} style={{ fontSize: 34, lineHeight: 38, letterSpacing: -1 }}>
-              {'Sign in to\nyour farm.'}
-            </T>
-            <T v="body" color={c.muted}>
-              Manage flocks, cages, POS sales and double-entry accounts in LKR.
-            </T>
-          </View>
-
-          <View style={{ gap: 14 }}>
+          <View style={{ gap: 16 }}>
             <Field
               label={t('login.email')}
               autoCapitalize="none"
@@ -78,10 +69,10 @@ export default function Login() {
 
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Pressable hitSlop={8} onPress={() => router.push('/welcome')}>
-                <T v="caption" color={c.muted} style={{ fontFamily: F.semibold }}>About Flockora</T>
+                <T v="caption" style={{ fontSize: 14 }}>About Flockora</T>
               </Pressable>
               <Pressable hitSlop={8} onPress={() => router.push('/forgot-password')}>
-                <T v="bodyStrong" color={c.primary} style={{ fontSize: 13 }}>Forgot password?</T>
+                <T v="bodyStrong" color={c.primary} style={{ fontSize: 14 }}>Forgot password?</T>
               </Pressable>
             </View>
 
@@ -89,7 +80,7 @@ export default function Login() {
             <Button title={t('login.signIn')} busy={busy} disabled={!emailValid || !password} onPress={() => void submit()} />
           </View>
 
-          <View style={[s.footer, { borderTopColor: c.line }]}>
+          <View style={s.footer}>
             <Icon name="shield" size={14} color={c.sage} />
             <T v="caption" color={c.muted}>Encrypted session · Offline-ready after first sign-in</T>
           </View>
@@ -100,7 +91,6 @@ export default function Login() {
 }
 
 const s = StyleSheet.create({
-  scroll: { flexGrow: 1, paddingHorizontal: 24, paddingVertical: 20, justifyContent: 'center', gap: 24 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingTop: 18, borderTopWidth: StyleSheet.hairlineWidth, marginTop: 8 },
+  scroll: { flexGrow: 1, paddingHorizontal: 24, paddingVertical: 20, justifyContent: 'center', gap: 32 },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
 });

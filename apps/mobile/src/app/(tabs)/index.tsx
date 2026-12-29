@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FlockoraMark } from '../../components/FlockoraLogo';
-import { useColors, useIsDark } from '../../components/theme';
+import { useColors } from '../../components/theme';
 import {
-  ActionTile, BarChart, Button, C, Card, ErrorText, F, HeroCard, IconButton, Loading, Muted, Pill, Row,
-  Segmented, Stat, StatGrid, T,
+  ActionTile, BarChart, Card, ErrorText, F, Icon, IconButton, Loading, Muted, PageHeader, Pill, Row,
+  SegmentGauge, Segmented, Stat, StatGrid, SummaryCard, T,
 } from '../../components/ui';
 import { useApi, useBatches, useCages, useItems } from '../../lib/queries';
 import { kg, lkr, pct, qty } from '../../lib/format';
@@ -24,7 +22,7 @@ const rangeFor = (p: Period) => {
   if (p === 'year') d.setUTCMonth(0, 1);
   return { from: p === 'day' ? t : d.toISOString().slice(0, 10), to: t };
 };
-const PERIOD_LABEL: Record<Period, string> = { day: "Today's sales", week: 'Sales · last 7 days', month: 'Sales this month', year: 'Sales this year' };
+const PERIOD_LABEL: Record<Period, string> = { day: 'Today', week: 'Last 7 days', month: 'This month', year: 'This year' };
 
 const greeting = () => {
   const h = new Date(Date.now() + 330 * 60_000).getUTCHours();
@@ -32,7 +30,7 @@ const greeting = () => {
 };
 
 const ACTIONS = [
-  ['shopping-cart', 'Buy chicks', '/forms/chick-purchase'],
+  ['truck', 'Buy chicks', '/forms/chick-purchase'],
   ['alert-triangle', 'Mortality', '/forms/mortality'],
   ['droplet', 'Feed', '/forms/feed'],
   ['repeat', 'Move birds', '/forms/birds'],
@@ -43,7 +41,7 @@ const ACTIONS = [
 ] as const;
 
 export default function Today() {
-  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const [period, setPeriod] = useState<Period>('day');
   const { from, to } = rangeFor(period);
   const q = useApi<any>(`/v1/dashboard?from=${from}&to=${to}`);
@@ -54,7 +52,6 @@ export default function Today() {
   const sync = useSync();
   const session = useAuth((s) => s.session);
   const c = useColors();
-  const dark = useIsDark();
   const d = q.data;
   const firstName = session?.user.fullName.split(' ')[0] ?? '';
 
@@ -75,86 +72,85 @@ export default function Today() {
   ];
 
   const change = d?.sales?.changeBp as number | null | undefined;
+  const series: number[] = (d?.sales?.series ?? []).map((x: { cents: number }) => x.cents);
+  const dayLabel = new Date(`${today()}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
   return (
-    <ScrollView
-      style={{ backgroundColor: c.bg }}
-      contentContainerStyle={{ padding: 16, paddingTop: insets.top + 12, gap: 18, paddingBottom: 130 }}
-      showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={q.isFetching} onRefresh={() => void q.refetch()} tintColor={c.primary} />}
-    >
-      <View style={s.header}>
-        <FlockoraMark size={40} variant={dark ? 'dark' : 'light'} />
-        <View style={{ flex: 1, gap: 1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 12, height: 1.5, backgroundColor: c.copper }} />
-            <T v="eyebrow" color={c.copper}>{greeting()}</T>
-          </View>
-          <T v="h1" style={{ fontSize: 22 }}>{firstName || session?.orgName}</T>
-        </View>
-        <IconButton name="refresh-cw" label="Sync status" badge={sync.pending + sync.failed > 0} onPress={() => router.push('/sync')} />
-        <IconButton name="bell" label="Notifications" badge={(notes.data ?? []).some((n) => !n.read_at)} onPress={() => router.push('/notifications')} />
-      </View>
-
-      <HeroCard>
-        <View style={s.heroTop}>
-          <View style={[s.livePill, { backgroundColor: c.mintSoft }]}>
-            <View style={[s.liveDot, { backgroundColor: sync.online ? c.copper : c.danger }]} />
-            <T v="caption" color={c.mint} style={{ fontFamily: F.bold }}>{sync.online ? 'Farm open' : 'Offline'}</T>
-          </View>
-          <T v="caption" color={c.heroMuted} style={{ fontFamily: F.semibold }} numberOfLines={1}>{session?.orgName}</T>
-        </View>
-        <View>
-          <T v="body" color={c.heroMuted}>{PERIOD_LABEL[period]}</T>
-          <T v="display" color={c.white} style={{ fontVariant: ['tabular-nums'] }}>{q.isLoading ? '—' : lkr(d?.sales?.totalCents)}</T>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
-            {change !== null && change !== undefined ? (
-              <Pill tone="mint" label={`${change >= 0 ? '↗ +' : '↘ '}${formatDecimal(Math.round(change / 100), 0)}%`} />
-            ) : null}
-            <T v="caption" color={c.heroMuted}>
-              {d ? `${d.sales.count} ${d.sales.count === 1 ? "sale" : "sales"} · avg ${lkr(d.sales.averageCents)}` : " "}
-            </T>
-          </View>
-        </View>
-        <BarChart values={(d?.sales?.series ?? []).map((x: { cents: number }) => x.cents)} />
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <Button kind="mint" title="New sale" onPress={() => router.push('/forms/sale')} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button kind="dark" title="Daily log" onPress={() => router.push('/forms/mortality')} />
-          </View>
-        </View>
-      </HeroCard>
-
-      <Segmented
-        value={period}
-        onChange={setPeriod}
-        options={[{ value: 'day', label: 'Today' }, { value: 'week', label: '7 days' }, { value: 'month', label: 'Month' }, { value: 'year', label: 'Year' }]}
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <PageHeader
+        title={firstName ? `${greeting()}, ${firstName}` : session?.orgName ?? 'Today'}
+        left={<IconButton name="refresh-cw" label="Sync status" badge={sync.pending + sync.failed > 0} onPress={() => router.push('/sync')} />}
+        right={<IconButton name="bell" label="Notifications" badge={(notes.data ?? []).some((n) => !n.read_at)} onPress={() => router.push('/notifications')} />}
       />
+      <ScrollView
+        contentContainerStyle={s.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} tintColor={c.primary} />}
+      >
+        <SegmentGauge
+          width={Math.min(width - 32, 420)}
+          ratio={(d?.farm?.occupancyBp ?? 0) / 10_000}
+          label={d ? `${d.farm.housedChickens} birds housed of ${d.farm.totalCapacity} capacity` : 'Loading flock size'}
+        >
+          <Icon name="feather" size={20} color={c.accent} />
+          <T v="caption" color={sync.online ? c.text : c.danger} style={{ marginTop: 6 }}>{sync.online ? dayLabel : `Offline · ${dayLabel}`}</T>
+          <T v="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontVariant: ['tabular-nums'] }}>{d ? `${d.farm.housedChickens} birds` : '—'}</T>
+          <T v="caption" color={c.primary} style={{ fontFamily: F.medium }}>{d ? `Capacity ${d.farm.totalCapacity}` : ' '}</T>
+        </SegmentGauge>
 
-      <View style={s.tiles}>
-        {ACTIONS.map(([icon, label, href]) => (
-          <ActionTile key={href} icon={icon} label={label} onPress={() => router.push(href as never)} />
-        ))}
-      </View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/forms/mortality')}
+          style={({ pressed }) => [s.logBar, { backgroundColor: c.sunken }, pressed && { transform: [{ scale: 0.985 }] }]}
+        >
+          <Icon name="plus" size={20} />
+          <T v="bodyStrong">Daily log</T>
+        </Pressable>
 
-      <Card title="Needs attention" action={attention.length > 3 ? `See all ${attention.length}` : undefined} onAction={() => router.push('/farm')}>
-        {attention.length === 0 ? (
-          <Muted>All good — nothing running low, no full cages, no batches due.</Muted>
-        ) : (
-          attention.slice(0, 5).map((a) => (
-            <Row key={a.key} icon={a.icon} iconTone={a.dot === 'danger' ? 'danger' : a.dot === 'good' ? 'green' : 'warn'} left={a.title} sub={a.sub} dot={a.dot}
-              trailing={<Pill label={a.pill} onPress={() => router.push(a.go as never)} />} />
-          ))
-        )}
-      </Card>
+        <Segmented
+          value={period}
+          onChange={setPeriod}
+          options={[{ value: 'day', label: 'Today' }, { value: 'week', label: '7 days' }, { value: 'month', label: 'Month' }, { value: 'year', label: 'Year' }]}
+        />
+
+        <SummaryCard
+          icon="shopping-cart"
+          title="Sales"
+          sub={PERIOD_LABEL[period]}
+          value={d ? lkr(d.sales.totalCents) : '—'}
+          note={change !== null && change !== undefined ? `${change >= 0 ? '+' : ''}${formatDecimal(Math.round(change / 100), 0)}% vs before` : undefined}
+          noteTone={(change ?? 0) < 0 ? 'danger' : 'good'}
+          metrics={[
+            { label: 'Orders', value: d ? String(d.sales.count) : '—' },
+            { label: 'Average', value: d ? lkr(d.sales.averageCents) : '—' },
+          ]}
+          onPress={() => router.push('/report/sales?title=Sales')}
+        >
+          {series.some((v) => v > 0) ? <BarChart values={series} /> : null}
+        </SummaryCard>
+
+        <View style={s.tiles}>
+          {ACTIONS.map(([icon, label, href]) => (
+            <ActionTile key={href} icon={icon} label={label} onPress={() => router.push(href as never)} />
+          ))}
+        </View>
+
+        <Card title="Needs attention" count={attention.length} action={attention.length > 3 ? 'See all' : undefined} onAction={() => router.push('/farm')}>
+          {attention.length === 0 ? (
+            <Muted>All good. Nothing running low, no full cages, no batches due.</Muted>
+          ) : (
+            attention.slice(0, 5).map((a) => (
+              <Row key={a.key} icon={a.icon} iconTone={a.dot === 'danger' ? 'danger' : a.dot === 'good' ? 'green' : 'warn'} left={a.title} sub={a.sub}
+                trailing={<Pill tone="green" label={a.pill} onPress={() => router.push(a.go as never)} />} />
+            ))
+          )}
+        </Card>
 
       {q.isLoading ? <Loading /> : q.error ? <ErrorText>{(q.error as Error).message}</ErrorText> : d ? (
         <>
           <Card title="Farm" action="Open" onAction={() => router.push('/farm')}>
             <StatGrid>
-              <Stat label="Chickens on farm" value={String(d.farm.currentChickens)} sub={`${d.farm.activeBatches} active batches`} />
+              <Stat label="Chickens on farm" value={String(d.farm.currentChickens)} sub={`${d.farm.activeBatches} active ${d.farm.activeBatches === 1 ? 'batch' : 'batches'}`} />
               <Stat label="Cage occupancy" value={pct(d.farm.occupancyBp)} sub={`${d.farm.housedChickens}/${d.farm.totalCapacity} · ${d.farm.availableCapacity} free`} />
               <Stat label="Mortality" value={String(d.farm.mortality)} tone={d.farm.mortality ? 'danger' : undefined} />
               <Stat label="Feed used" value={`${qty(d.farm.feedConsumedMilli)} kg`} />
@@ -183,14 +179,13 @@ export default function Today() {
           ) : null}
         </>
       ) : null}
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  livePill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.mintSoft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.mint },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 16 },
+  scroll: { paddingHorizontal: 16, paddingTop: 8, gap: 12, paddingBottom: 60 },
+  logBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 15, borderRadius: 22, marginTop: 8 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14, marginVertical: 6 },
 });

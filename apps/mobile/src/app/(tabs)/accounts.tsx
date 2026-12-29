@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { ActionTile, Card, IconButton, Loading, Muted, Pill, Row, Screen, StatBand } from '../../components/ui';
+import { ActionTile, Card, IconButton, Loading, Muted, Pill, Row, Screen, SummaryCard } from '../../components/ui';
 import { useApi, useMoneyAccounts } from '../../lib/queries';
 import { lkr } from '../../lib/format';
 import { today } from '../../lib/config';
@@ -23,12 +23,19 @@ export default function Money() {
   const cheques = useApi<any[]>('/v1/cheques?status=pending');
   const total = (accounts.data ?? []).reduce((s, a) => s + a.balance_cents, 0);
   return (
-    <Screen title="Money" subtitle="Cash, Bank & Ledger" right={<IconButton name="pie-chart" onPress={() => router.push('/reports')} />}>
-      <StatBand
-        items={[
-          { label: 'Cash & Bank', value: lkr(total) },
-          { label: 'Receivables', value: lkr(ar.data?.totalCents), accent: true },
-          { label: 'Payables', value: lkr(ap.data?.totalCents) },
+    <Screen
+      title="Money"
+      left={<IconButton name="repeat" label="Move money between accounts" onPress={() => router.push('/forms/transfer')} />}
+      right={<IconButton name="pie-chart" label="Reports" onPress={() => router.push('/reports')} />}
+    >
+      <SummaryCard
+        icon="dollar-sign"
+        title="Balance"
+        sub="Cash and bank"
+        value={accounts.isLoading ? '—' : lkr(total)}
+        metrics={[
+          { label: 'Buyers owe us', value: ar.data ? lkr(ar.data.totalCents) : '—' },
+          { label: 'We owe vendors', value: ap.data ? lkr(ap.data.totalCents) : '—' },
         ]}
       />
 
@@ -63,5 +70,5 @@ export default function Money() {
 }
 
 const s = StyleSheet.create({
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 16 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14, marginVertical: 6 },
 });

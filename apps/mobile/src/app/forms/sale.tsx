@@ -205,15 +205,15 @@ export default function SaleScreen() {
             products.map((p) => {
               const l = lineOf(p.key);
               return (
-                <Pressable key={p.key} onPress={() => tap(p)} style={({ pressed }) => [s.product, { backgroundColor: c.card }, l && { borderColor: c.primary }, pressed && { transform: [{ scale: 0.97 }] }]}>
-                  <View style={[s.thumb, { backgroundColor: l ? c.primarySoft : c.sunken }]}>
+                <Pressable key={p.key} onPress={() => tap(p)} style={({ pressed }) => [s.product, { backgroundColor: c.card }, l && { borderColor: c.accent }, pressed && { transform: [{ scale: 0.97 }] }]}>
+                  <View style={[s.thumb, { backgroundColor: l ? c.accentSoft : c.field }]}>
                     <Icon name={CAT_ICON[cat]} size={20} color={l ? c.primary : c.muted} />
                     <T v="h1" color={l ? c.primary : c.text} style={{ marginTop: 4 }}>{p.stock.split(' ')[0]}</T>
                     <T v="caption" style={{ fontSize: 11 }}>{p.stock.split(' ').slice(1).join(' ')} left</T>
                     {l ? (
                       <>
                         <Pressable hitSlop={8} onPress={() => remove(p.key)} style={[s.minus, { backgroundColor: c.card }]}><Icon name="minus" size={14} /></Pressable>
-                        <View style={[s.badge, { backgroundColor: c.primary }]}><T v="caption" color={c.white} style={{ fontFamily: F.bold }}>{l.qty || '0'}</T></View>
+                        <View style={[s.badge, { backgroundColor: c.accent }]}><T v="caption" color={c.onAccent} style={{ fontFamily: F.semibold }}>{l.qty || '0'}</T></View>
                       </>
                     ) : null}
                   </View>
@@ -306,7 +306,7 @@ const s = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   product: { width: '31.5%', backgroundColor: C.card, borderRadius: R.tile, padding: 8, gap: 3, borderWidth: 2, borderColor: 'transparent' },
   productOn: { borderColor: C.primary },
-  thumb: { height: 84, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  thumb: { height: 84, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   minus: { position: 'absolute', top: 6, left: 6, width: 24, height: 24, borderRadius: 12, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 6, right: 6, minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
   line: { gap: 10, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },

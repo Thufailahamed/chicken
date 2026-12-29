@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import * as SQLite from 'expo-sqlite';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { FlockoraMark } from '../components/FlockoraLogo';
-import { useColors, useIsDark } from '../components/theme';
-import { Button, F, Icon, T, type IconName } from '../components/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FarmScene, type Callout } from '../components/FarmScene';
+import { useColors } from '../components/theme';
+import { Button, Icon, T } from '../components/ui';
 
 const prefsDb = SQLite.openDatabaseSync('farm-cache.db');
 prefsDb.execSync(`CREATE TABLE IF NOT EXISTS prefs (k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
@@ -26,34 +26,41 @@ function markWelcomed() {
   }
 }
 
-const SLIDES: { icon: IconName; eyebrow: string; title: string; body: string; highlights: string[] }[] = [
+const SLIDES: { title: string; body: string; callouts: Callout[] }[] = [
   {
-    icon: 'feather',
-    eyebrow: 'FLOCK & CAGES',
-    title: 'Every batch and cage tracked',
-    body: 'Follow chicks from purchase to housing, cage transfers, feed, mortality, and processing yield.',
-    highlights: ['Multi-cage batch allocation', 'FIFO & weighted-average costing', 'Daily pricing & yield rules'],
+    title: 'Every Batch,\nEvery Cage',
+    body: 'Follow chicks from purchase to housing, feed, mortality and processing yield.',
+    callouts: [
+      { text: 'Batches', x: 62, y: 44, end: 284 },
+      { text: 'Feed', x: 190, y: 108, end: 304 },
+      { text: 'Mortality', x: 328, y: 62, end: 262 },
+    ],
   },
   {
-    icon: 'book-open',
-    eyebrow: 'DOUBLE-ENTRY LEDGER',
-    title: 'Farm & home finances separated',
-    body: 'Record POS sales, vendor bills, cheques, barter, and household expenses in LKR with zero guesswork.',
-    highlights: ['Buyer & vendor statements (PDF)', 'Cheque clearing & bounce tracking', '21 financial & farm reports'],
+    title: 'Farm And Home\nMoney, Separated',
+    body: 'Sales, vendor bills, cheques, barter and household costs, all in LKR.',
+    callouts: [
+      { text: 'Sales', x: 62, y: 44, end: 284 },
+      { text: 'Cheques', x: 190, y: 108, end: 304 },
+      { text: 'Expenses', x: 328, y: 62, end: 262 },
+    ],
   },
   {
-    icon: 'wifi-off',
-    eyebrow: 'OFFLINE-FIRST',
-    title: 'Works anywhere on the farm',
-    body: 'Log daily operations without internet. Flockora saves locally and syncs safely when signal returns.',
-    highlights: ['Local SQLite outbox & read cache', 'Idempotent sync — no duplicates', 'English & සිංහල support'],
+    title: 'Works Anywhere\nOn The Farm',
+    body: 'Record without internet. Entries are saved on your phone and sync when signal returns.',
+    callouts: [
+      { text: 'Offline', x: 62, y: 44, end: 284 },
+      { text: 'Auto sync', x: 190, y: 108, end: 304 },
+      { text: 'සිංහල', x: 328, y: 62, end: 262 },
+    ],
   },
 ];
 
 export default function Welcome() {
   const [step, setStep] = useState(0);
   const c = useColors();
-  const dark = useIsDark();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const slide = SLIDES[step]!;
   const isLast = step === SLIDES.length - 1;
   const anim = useRef(new Animated.Value(1)).current;
@@ -68,87 +75,55 @@ export default function Welcome() {
     router.replace('/login');
   };
 
+  const sceneHeight = Math.min(width * 1.18, height * 0.56);
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={s.topBar}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <FlockoraMark size={34} variant={dark ? 'dark' : 'light'} />
-          <T v="h2" color={c.text}>Flockora</T>
-        </View>
-        <Pressable hitSlop={10} onPress={finish}>
-          <T v="bodyStrong" color={c.muted} style={{ fontSize: 14 }}>Skip</T>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <Animated.View style={{ opacity: anim }}>
+        <FarmScene width={width} height={sceneHeight} callouts={slide.callouts} />
+      </Animated.View>
+      <View style={[s.topBar, { top: insets.top + 6 }]}>
+        <Pressable hitSlop={14} onPress={finish} accessibilityRole="button">
+          <T v="bodyStrong" color={c.muted}>Skip</T>
         </Pressable>
       </View>
 
-      <Animated.View
-        style={[
-          s.center,
-          {
-            opacity: anim,
-            transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
-          },
-        ]}
-      >
-        <View style={[s.heroIcon, { backgroundColor: c.hero }]}>
-          <Icon name={slide.icon} size={34} color={c.copper} />
-        </View>
-        <T v="caption" color={c.copper} style={{ fontFamily: F.bold, letterSpacing: 1.2 }}>
-          {slide.eyebrow}
-        </T>
-        <T v="title" color={c.text} style={{ textAlign: 'center', fontSize: 28, lineHeight: 34 }}>
-          {slide.title}
-        </T>
-        <T v="body" color={c.muted} style={{ textAlign: 'center', lineHeight: 22, maxWidth: 340 }}>
-          {slide.body}
-        </T>
-
-        <View style={[s.listCard, { backgroundColor: c.card, borderColor: c.line }]}>
-          {slide.highlights.map((h) => (
-            <View key={h} style={s.highlightRow}>
-              <Icon name="check-circle" size={16} color={c.primary} />
-              <T v="bodyStrong" color={c.text} style={{ fontSize: 14, flex: 1 }}>{h}</T>
-            </View>
-          ))}
-        </View>
+      <Animated.View style={[s.copy, { opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>
+        <T v="display" adjustsFontSizeToFit numberOfLines={2} style={{ textAlign: 'center' }}>{slide.title}</T>
+        <T v="body" color={c.muted} style={{ textAlign: 'center', fontSize: 16, maxWidth: 330 }}>{slide.body}</T>
       </Animated.View>
 
-      <View style={s.footer}>
+      <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <View style={s.dots}>
-          {SLIDES.map((_, i) => (
-            <View
-              key={i}
-              style={[
-                s.dot,
-                { backgroundColor: i === step ? c.primary : c.line, width: i === step ? 24 : 8 },
-              ]}
-            />
+          {SLIDES.map((x, i) => (
+            <View key={x.title} style={[s.dot, { backgroundColor: i === step ? c.text : c.sunken }]} />
           ))}
         </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          {step > 0 ? (
-            <View style={{ flex: 1 }}>
-              <Button kind="secondary" title="Back" onPress={() => setStep((n) => n - 1)} />
-            </View>
-          ) : null}
-          <View style={{ flex: 2 }}>
-            <Button
-              title={isLast ? 'Get started' : 'Continue'}
-              onPress={() => (isLast ? finish() : setStep((n) => n + 1))}
-            />
+          {step > 0 ? <BackButton onPress={() => setStep((n) => n - 1)} /> : null}
+          <View style={{ flex: 1 }}>
+            <Button title={isLast ? 'Get started' : 'Continue'} onPress={() => (isLast ? finish() : setStep((n) => n + 1))} />
           </View>
         </View>
       </View>
-    </SafeAreaView>
+    </View>
+  );
+}
+
+function BackButton({ onPress }: { onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Back" style={({ pressed }) => [s.back, { backgroundColor: c.sunken }, pressed && { opacity: 0.7 }]}>
+      <Icon name="chevron-left" size={22} />
+    </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24, paddingTop: 12 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 12 },
-  heroIcon: { width: 84, height: 84, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  listCard: { width: '100%', borderRadius: 18, borderWidth: 1, padding: 16, gap: 12, marginTop: 12 },
-  highlightRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  footer: { paddingHorizontal: 24, paddingBottom: 24, gap: 18 },
-  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
-  dot: { height: 8, borderRadius: 4 },
+  topBar: { position: 'absolute', right: 24 },
+  copy: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 12 },
+  footer: { paddingHorizontal: 16, gap: 22 },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 7 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  back: { width: 58, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });
