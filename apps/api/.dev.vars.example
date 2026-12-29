@@ -1,2 +1,6 @@
 JWT_SECRET=dev-only-change-me-0123456789abcdef0123456789
 BOOTSTRAP_TOKEN=dev-bootstrap
+
+# Local test owner login (local D1 only, never use in production)
+# TEST_OWNER_EMAIL=owner@example.test
+# TEST_OWNER_PASSWORD=test-8407a2dae098
